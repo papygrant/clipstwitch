@@ -4,6 +4,7 @@ import { projectsApi } from '@/api/projectsApi'
 import { changeSceneLayout, findSceneIndexAt, removeScene, splitSceneAt } from '@/domain/timeline'
 import type {
   BrandingStyle,
+  FrameStyle,
   NormalizedRect,
   Project,
   ProjectEdit,
@@ -108,6 +109,12 @@ export const useEditorStore = defineStore('editor', () => {
     markDirty('branding')
   }
 
+  function updateFrame(changes: Partial<FrameStyle>): void {
+    if (!project.value) return
+    project.value.frame = { ...project.value.frame, ...changes }
+    markDirty('frame')
+  }
+
   function rename(name: string): void {
     if (!project.value) return
     project.value.name = name
@@ -163,6 +170,7 @@ export const useEditorStore = defineStore('editor', () => {
     setSubtitles,
     updateSubtitleStyle,
     updateBranding,
+    updateFrame,
     rename,
     flushSave,
   }

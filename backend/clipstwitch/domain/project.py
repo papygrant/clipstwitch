@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field, model_validator
 
+from .frames import DEFAULT_FRAME_ID
 from .geometry import NormalizedRect
 from .layout import DEFAULT_LAYOUT_ID
 
@@ -84,14 +85,16 @@ class SubtitleStyle(BaseModel):
 
 
 class BrandingStyle(BaseModel):
-    """The channel banner between the cam and the game."""
+    """The channel band between the cam and the game: [Twitch logo] channel_name."""
 
     enabled: bool = True
     channel_name: str = "papy_grant"
     show_twitch_logo: bool = True
+    font_family: str = "Inter Black"
     background_color: str = TWITCH_PURPLE
     text_color: str = TWITCH_WHITE
-    font_family: str = "Inter ExtraBold"
+    # Colour of the thin lines above and below the band.
+    border_color: str = TWITCH_BLACK
 
 
 class ExportedVideo(BaseModel):
@@ -101,9 +104,12 @@ class ExportedVideo(BaseModel):
     path: Path
     created_at: datetime = Field(default_factory=utc_now)
 
-    @property
-    def filename(self) -> str:
-        return self.path.name
+
+class FrameStyle(BaseModel):
+    """The decorative frame around the whole video (see domain/frames.py)."""
+
+    enabled: bool = True
+    frame_id: str = DEFAULT_FRAME_ID
 
 
 class Project(BaseModel):
@@ -120,6 +126,7 @@ class Project(BaseModel):
     subtitles: list[SubtitleCue] = Field(default_factory=list)
     subtitle_style: SubtitleStyle = Field(default_factory=SubtitleStyle)
     branding: BrandingStyle = Field(default_factory=BrandingStyle)
+    frame: FrameStyle = Field(default_factory=FrameStyle)
 
 
 class ProjectEdit(BaseModel):
@@ -131,6 +138,7 @@ class ProjectEdit(BaseModel):
     subtitles: list[SubtitleCue] | None = None
     subtitle_style: SubtitleStyle | None = None
     branding: BrandingStyle | None = None
+    frame: FrameStyle | None = None
 
     def apply_to(self, project: Project) -> Project:
         changed_fields = {

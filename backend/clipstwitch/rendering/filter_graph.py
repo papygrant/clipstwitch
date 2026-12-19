@@ -1,7 +1,8 @@
 """Builds the FFmpeg filter graph that composes the vertical video, scene by scene.
 
 For each scene the source is trimmed, then cropped into the layout's slots over a blurred
-background. The scenes are concatenated, then the banner and the subtitles are drawn on top.
+background. The scenes are concatenated, then the overlay (banner, frame) and the subtitles
+are drawn on top.
 """
 
 from dataclasses import dataclass
@@ -20,7 +21,7 @@ BACKGROUND_BRIGHTNESS = -0.18
 class OverlayInputs:
     """Labels of the optional extra inputs, ``None`` when not used."""
 
-    banner_label: str | None
+    overlay_label: str | None  # full-canvas transparent image: banner + frame
     subtitles_filename: str | None
     fonts_dirname: str
 
@@ -37,12 +38,9 @@ def build_filter_graph(
     chains.append(f"{scene_labels}concat=n={len(scenes)}:v=1:a=0[composed]")
 
     current_label = "composed"
-    if overlays.banner_label:
-        banner = layout.banner_slot
-        chains.append(
-            f"[{current_label}][{overlays.banner_label}]overlay={banner.x}:{banner.y}:shortest=1[branded]"
-        )
-        current_label = "branded"
+    if overlays.overlay_label:
+        chains.append(f"[{current_label}][{overlays.overlay_label}]overlay=0:0:shortest=1[dressed]")
+        current_label = "dressed"
     final_filters = ["format=yuv420p"]
     if overlays.subtitles_filename:
         final_filters.insert(0, f"ass={overlays.subtitles_filename}:fontsdir={overlays.fonts_dirname}")

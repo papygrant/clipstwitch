@@ -3,12 +3,15 @@
 Outil local qui transforme un clip Twitch horizontal (16:9) en vidéo verticale 1080×1920 pour
 TikTok, Instagram Reels et YouTube Shorts :
 
-- **cam en haut**, **bandeau de la chaîne** (logo Twitch + `papy_grant`) au milieu, **jeu en bas**,
-  sur un fond flou ;
+- **cam collée en haut**, **bandeau épais de la chaîne** (logo Twitch + `papy_grant`) au milieu,
+  **jeu jusqu'en bas** ;
+- **cadre autour de la vidéo** (option à cocher) : ton cadre orange papy_grant par défaut, ou ton
+  propre visuel en PNG ;
 - **détection automatique de la cam** : l'outil trouve ton visage, cadre la cam en se calant sur les
   bords de l'overlay, et **découpe le clip en scènes** quand la cam change de place ;
 - **sous-titres automatiques** avec Whisper (sur ta carte NVIDIA), modifiables mot par mot ;
-- **retouches manuelles** : déplacer ou redimensionner les cadres, couper ou supprimer une scène,
+- **retouches manuelles** : déplacer les cadres de capture ou les redimensionner par n'importe lequel
+  des 4 coins, couper ou supprimer une scène,
   passer une scène en « plein cadre », changer le style des sous-titres et du bandeau ;
 - **aperçu vertical en direct**, avec les zones masquées par l'interface de TikTok, Reels et Shorts ;
 - **import par lien** : colle simplement le lien d'un clip Twitch ;
@@ -66,14 +69,16 @@ npm run dev
 
 1. **Importer** : glisse une vidéo dans la page d'accueil, ou colle le lien d'un clip Twitch.
 2. **Vérifier les scènes** : la détection de la cam se lance toute seule. Sur la vidéo source, le cadre
-   violet est la cam et le cadre vert le jeu. Fais glisser un cadre pour le déplacer, et sa poignée
-   ronde pour le redimensionner (les proportions restent bonnes automatiquement).
+   violet est la cam et le cadre vert le jeu. Fais glisser un cadre pour le déplacer, et n'importe
+   lequel de ses 4 coins pour le redimensionner (les proportions restent bonnes automatiquement).
    - La cam change de place ? Place la vidéo au bon instant et clique **« Couper la scène ici »**
      (raccourci **S**), puis recadre la nouvelle scène.
    - Pas de cam dans une scène, ou cam plein écran ? Choisis **« Plein cadre »**.
 3. **Sous-titres** : onglet *Sous-titres* → **« Générer avec Whisper »**, puis corrige les textes et
    les temps. Taille, position, couleurs et majuscules se règlent au même endroit.
-4. **Chaîne** : nom de la chaîne, logo Twitch et couleurs du bandeau.
+4. **Habillage** : nom de la chaîne, logo Twitch et couleurs du bandeau ; cadre autour de la vidéo
+   (à cocher), choix du visuel ou import de ton propre PNG (centre transparent : les coins gardent
+   leur forme, les bords s'étirent).
 5. **Export** : **« Exporter la vidéo verticale »**. La vidéo est encodée sur la carte graphique
    (NVENC) et enregistrée dans ton dossier de vidéos verticales.
 
@@ -122,12 +127,13 @@ backend/                       Serveur Python (FastAPI)
       layout.py                Géométrie de la vidéo verticale + zones des plateformes
       geometry.py              Rectangles normalisés (0..1), ajustement des proportions
       scene_timeline.py        Règles de la timeline (tri, pas de trou, durée minimale)
+      frames.py                Cadres décoratifs (étirement « 9-slice »)
       preferences.py           Dossiers d'enregistrement
     analysis/                  Détection automatique : visages, changements de scène, cadrage cam
     transcription/             Whisper → mots horodatés → sous-titres courts
-    rendering/                 Export : graphe FFmpeg, sous-titres ASS, bandeau, encodeurs
+    rendering/                 Export : graphe FFmpeg, sous-titres ASS, bandeau + cadre (overlay), encodeurs
     media/                     Lecture vidéo (ffprobe, OpenCV), téléchargement par lien, noms de fichiers
-    storage/                   Sauvegarde des projets et des réglages (JSON)
+    storage/                   Sauvegarde des projets, des réglages et des cadres importés
     jobs/                      Tâches longues en arrière-plan avec progression
     services/                  Cas d'usage : ce que l'interface peut demander
     api/                       Routes HTTP : traduisent le HTTP en appels de services, rien de plus
@@ -164,6 +170,7 @@ frontend/                      Interface (Vue 3 + TypeScript + PrimeVue)
 | Je veux… | Je modifie… |
 |---|---|
 | Une nouvelle mise en page (ex. cam à gauche) | Déclarer un `VerticalLayout` dans `domain/layout.py` et l'ajouter à `LAYOUT_PRESETS` |
+| Un nouveau cadre fourni avec l'outil | Le PNG dans `assets/frames` + une entrée dans `BUILTIN_FRAMES` (`domain/frames.py`) |
 | Ajuster les zones TikTok/Reels/Shorts | `PLATFORM_SAFE_ZONES` dans `domain/layout.py` |
 | Un autre détecteur de cam | Une classe avec `detect()` dans `analysis/face_detection.py`, branchée dans `create_face_detector` |
 | Un autre moteur de sous-titres | Une classe qui respecte `Transcriber`, branchée dans `container.py` |

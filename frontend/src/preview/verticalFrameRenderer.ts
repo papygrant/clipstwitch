@@ -7,7 +7,8 @@ export interface FrameContent {
   video: HTMLVideoElement
   scene: Scene | undefined
   layout: VerticalLayout
-  banner: HTMLImageElement | null
+  /** Banner + frame, full canvas size, rendered by the backend like in the export. */
+  overlay: HTMLImageElement | null
   activeCue: SubtitleCue | undefined
   subtitleStyle: SubtitleStyle
 }
@@ -32,9 +33,8 @@ export class VerticalFrameRenderer {
     } else if (scene) {
       this.drawCrop(video, scene.game_crop, layout.single_slot, sourceAspectRatio)
     }
-    if (content.banner?.complete && content.banner.naturalWidth) {
-      const slot = layout.banner_slot
-      context.drawImage(content.banner, slot.x, slot.y, slot.width, slot.height)
+    if (content.overlay?.complete && content.overlay.naturalWidth) {
+      context.drawImage(content.overlay, 0, 0, layout.canvas_width, layout.canvas_height)
     }
     if (content.activeCue && content.subtitleStyle.enabled) {
       this.drawSubtitle(content.activeCue, content.subtitleStyle, layout)

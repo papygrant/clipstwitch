@@ -10,11 +10,12 @@ from clipstwitch.container import Container
 from clipstwitch.domain.preferences import StoragePreferences
 from clipstwitch.jobs.job_manager import JobManager
 from clipstwitch.main import create_app
-from clipstwitch.rendering.banner_renderer import BannerRenderer
+from clipstwitch.rendering.overlay_composer import OverlayComposer
 from clipstwitch.rendering.render_pipeline import VerticalVideoRenderer
 from clipstwitch.services.preferences_service import PreferencesService
 from clipstwitch.services.project_service import ProjectService
 from clipstwitch.settings import Settings
+from clipstwitch.storage.frame_library import FrameLibrary
 from clipstwitch.storage.preferences_repository import PreferencesRepository
 from clipstwitch.storage.project_repository import ProjectRepository
 from clipstwitch.transcription.transcriber import TranscribedWord
@@ -30,6 +31,11 @@ def client(tmp_path, moving_square_video):
     )
     preferences = PreferencesService(PreferencesRepository(settings.preferences_file, default_folders))
     jobs = JobManager()
+    frames = FrameLibrary(settings.builtin_frames_dir, settings.user_frames_dir)
+    overlay_composer = OverlayComposer(settings.fonts_dir, frames)
+    renderer = VerticalVideoRenderer(
+        settings.fonts_dir, overlay_composer, settings.ffmpeg_binary, settings.video_encoder
+    )
     projects = ProjectService(
         repository=ProjectRepository(settings.projects_dir),
         preferences=preferences,
@@ -38,7 +44,7 @@ def client(tmp_path, moving_square_video):
         transcriber=ScriptedTranscriber(
             [TranscribedWord(0.5, 1.0, "Salut"), TranscribedWord(1.0, 1.5, "le chat !")]
         ),
-        renderer=VerticalVideoRenderer(settings.fonts_dir, settings.ffmpeg_binary, settings.video_encoder),
+        renderer=renderer,
         clip_downloader=CopyingClipDownloader(moving_square_video),
         ffprobe_binary=settings.ffprobe_binary,
     )
@@ -47,7 +53,8 @@ def client(tmp_path, moving_square_video):
         jobs=jobs,
         preferences=preferences,
         projects=projects,
-        banner_renderer=BannerRenderer(settings.fonts_dir),
+        frames=frames,
+        overlay_composer=overlay_composer,
     )
     with TestClient(create_app(settings, container)) as test_client:
         yield test_client
@@ -81,7 +88,7 @@ def test_full_editing_flow(client, moving_square_video):
         json={"branding": {**project["branding"], "channel_name": "papy_grant"}},
     ).json()
     assert edited["branding"]["channel_name"] == "papy_grant"
-    assert client.get(f"/api/projects/{project['id']}/banner.png").headers["content-type"] == "image/png"
+    assert client.get(f"/api/projects/{project['id']}/overlay.png").headers["content-type"] == "image/png"
 
     render_job = wait_for_job(client, client.post(f"/api/projects/{project['id']}/renders").json())
     download = client.get(f"/api/projects/{project['id']}/exports/{render_job['result']['export_id']}")

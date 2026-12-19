@@ -36,6 +36,14 @@ class Settings(BaseSettings):
         return self.workspace_dir / "preferences.json"
 
     @property
+    def user_frames_dir(self) -> Path:
+        return self.workspace_dir / "frames"
+
+    @property
+    def builtin_frames_dir(self) -> Path:
+        return self.assets_dir / "frames"
+
+    @property
     def fonts_dir(self) -> Path:
         return self.assets_dir / "fonts"
 

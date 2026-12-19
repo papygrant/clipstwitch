@@ -4,12 +4,23 @@ import InputText from 'primevue/inputtext'
 import ToggleSwitch from 'primevue/toggleswitch'
 import ColorPicker from 'primevue/colorpicker'
 import Button from 'primevue/button'
+import type { BrandingStyle } from '@/domain/types'
 import { useEditorStore } from '@/stores/editorStore'
 
 const editor = useEditorStore()
 const branding = computed(() => editor.project!.branding)
 
-const TWITCH_COLORS = { background_color: '#9146FF', text_color: '#FFFFFF' }
+const TWITCH_COLORS: Partial<BrandingStyle> = {
+  background_color: '#9146FF',
+  text_color: '#FFFFFF',
+  border_color: '#0E0E10',
+}
+const COLOR_FIELDS: { field: 'background_color' | 'text_color' | 'border_color'; label: string }[] = [
+  { field: 'background_color', label: 'Fond' },
+  { field: 'text_color', label: 'Texte et logo' },
+  { field: 'border_color', label: 'Contours' },
+]
+/** ColorPicker works with hex without "#"; the project stores "#RRGGBB". */
 const withHash = (hex: string) => (hex.startsWith('#') ? hex : `#${hex}`)
 </script>
 
@@ -34,18 +45,12 @@ const withHash = (hex: string) => (hex.startsWith('#') ? hex : `#${hex}`)
         @update:model-value="editor.updateBranding({ show_twitch_logo: $event })"
       />
     </div>
-    <div class="field-row">
-      <label>Couleur du fond / du texte</label>
-      <span class="colors">
-        <ColorPicker
-          :model-value="branding.background_color.slice(1)"
-          @update:model-value="editor.updateBranding({ background_color: withHash($event as string) })"
-        />
-        <ColorPicker
-          :model-value="branding.text_color.slice(1)"
-          @update:model-value="editor.updateBranding({ text_color: withHash($event as string) })"
-        />
-      </span>
+    <div v-for="color in COLOR_FIELDS" :key="color.field" class="field-row">
+      <label>{{ color.label }}</label>
+      <ColorPicker
+        :model-value="branding[color.field].slice(1)"
+        @update:model-value="editor.updateBranding({ [color.field]: withHash($event as string) })"
+      />
     </div>
     <Button
       label="Couleurs Twitch"
@@ -56,10 +61,3 @@ const withHash = (hex: string) => (hex.startsWith('#') ? hex : `#${hex}`)
     />
   </div>
 </template>
-
-<style scoped>
-.colors {
-  display: flex;
-  gap: 0.5rem;
-}
-</style>

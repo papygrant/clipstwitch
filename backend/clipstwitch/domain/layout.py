@@ -65,12 +65,13 @@ class VerticalLayout(BaseModel):
 
 CLASSIC_LAYOUT = VerticalLayout(
     id="classic",
-    label="Cam en haut, chaîne au milieu, jeu en bas",
-    # 16:9 cam, under the top tabs of TikTok/Reels only by its edges.
-    cam_slot=CanvasSlot(x=0, y=100, width=1080, height=608),
-    banner_slot=CanvasSlot(x=0, y=708, width=1080, height=112),
-    game_slot=CanvasSlot(x=0, y=820, width=1080, height=800),
-    single_slot=CanvasSlot(x=0, y=100, width=1080, height=1520),
+    label="Cam en haut, bandeau de la chaîne au milieu, jeu en bas",
+    # The cam starts at the very top: the platforms' top tabs only cover the background of the room.
+    cam_slot=CanvasSlot(x=0, y=0, width=1080, height=660),
+    # A thick full-width band with the channel name.
+    banner_slot=CanvasSlot(x=0, y=660, width=1080, height=130),
+    game_slot=CanvasSlot(x=0, y=790, width=1080, height=1130),
+    single_slot=CanvasSlot(x=0, y=0, width=1080, height=1920),
     subtitle_center_y=1330,
 )
 

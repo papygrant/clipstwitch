@@ -18,10 +18,10 @@ const LAYOUT: VerticalLayout = {
   label: '',
   canvas_width: 1080,
   canvas_height: 1920,
-  cam_slot: { x: 0, y: 100, width: 1080, height: 608 },
-  banner_slot: { x: 0, y: 708, width: 1080, height: 112 },
-  game_slot: { x: 0, y: 820, width: 1080, height: 800 },
-  single_slot: { x: 0, y: 100, width: 1080, height: 1520 },
+  cam_slot: { x: 0, y: 0, width: 1080, height: 660 },
+  banner_slot: { x: 0, y: 660, width: 1080, height: 130 },
+  game_slot: { x: 0, y: 790, width: 1080, height: 1130 },
+  single_slot: { x: 0, y: 0, width: 1080, height: 1920 },
   subtitle_center_y: 1330,
 }
 

@@ -10,16 +10,16 @@ from ..domain.layout import get_layout
 from ..domain.project import Project
 from ..domain.scene_timeline import normalize_timeline
 from .ass_subtitles import build_ass_document
-from .banner_renderer import BannerRenderer
 from .ffmpeg_runner import FfmpegError, run_ffmpeg
 from .filter_graph import OverlayInputs, build_filter_graph
+from .overlay_composer import OverlayComposer
 from .video_encoders import FALLBACK_VIDEO_ENCODER, encoder_arguments
 
 logger = logging.getLogger(__name__)
 
 ProgressCallback = Callable[[float, str], None]
 
-BANNER_FILENAME = "banner.png"
+OVERLAY_FILENAME = "overlay.png"
 SUBTITLES_FILENAME = "subtitles.ass"
 FONTS_DIRNAME = "fonts"
 
@@ -35,11 +35,13 @@ class RenderRequest:
 
 
 class VerticalVideoRenderer:
-    def __init__(self, fonts_dir: Path, ffmpeg_binary: str, video_encoder: str):
+    def __init__(
+        self, fonts_dir: Path, overlay_composer: OverlayComposer, ffmpeg_binary: str, video_encoder: str
+    ):
         self._fonts_dir = fonts_dir
         self._ffmpeg_binary = ffmpeg_binary
         self._video_encoder = video_encoder
-        self._banner_renderer = BannerRenderer(fonts_dir)
+        self._overlay_composer = overlay_composer
 
     def render(self, request: RenderRequest, report_progress: ProgressCallback) -> None:
         project = request.project
@@ -74,12 +76,11 @@ class VerticalVideoRenderer:
 
     def _prepare_overlays(self, project: Project, work_dir: Path) -> OverlayInputs:
         layout = get_layout(project.layout_id)
-        banner_label = None
-        if project.branding.enabled:
-            self._banner_renderer.render(project.branding, layout.banner_slot).save(
-                work_dir / BANNER_FILENAME
-            )
-            banner_label = "1:v"
+        overlay_label = None
+        if not self._overlay_composer.is_empty(project.branding, project.frame):
+            overlay = self._overlay_composer.compose(project.branding, project.frame, layout)
+            overlay.save(work_dir / OVERLAY_FILENAME)
+            overlay_label = "1:v"
 
         subtitles_filename = None
         if project.subtitle_style.enabled and project.subtitles:
@@ -89,7 +90,7 @@ class VerticalVideoRenderer:
             subtitles_filename = SUBTITLES_FILENAME
 
         return OverlayInputs(
-            banner_label=banner_label, subtitles_filename=subtitles_filename, fonts_dirname=FONTS_DIRNAME
+            overlay_label=overlay_label, subtitles_filename=subtitles_filename, fonts_dirname=FONTS_DIRNAME
         )
 
     def _ffmpeg_arguments(
@@ -101,8 +102,8 @@ class VerticalVideoRenderer:
         filter_graph = build_filter_graph(scenes, project.source, layout, overlays)
 
         inputs = ["-i", str(request.source_path.resolve())]
-        if overlays.banner_label:
-            inputs += ["-loop", "1", "-i", BANNER_FILENAME]
+        if overlays.overlay_label:
+            inputs += ["-loop", "1", "-i", OVERLAY_FILENAME]
         audio = ["-map", "0:a:0", "-c:a", "aac", "-b:a", "192k"] if project.source.has_audio else []
 
         def for_encoder(encoder: str) -> list[str]:

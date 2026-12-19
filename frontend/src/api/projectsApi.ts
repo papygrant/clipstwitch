@@ -31,8 +31,9 @@ export const projectsApi = {
 
   sourceUrl: (projectId: string) => `${BASE}/${projectId}/source`,
 
-  bannerUrl: (projectId: string, version: string) =>
-    `${BASE}/${projectId}/banner.png?v=${encodeURIComponent(version)}`,
+  /** Banner + frame drawn over the video, exactly as in the export. */
+  overlayUrl: (projectId: string, version: string) =>
+    `${BASE}/${projectId}/overlay.png?v=${encodeURIComponent(version)}`,
 
   exportUrl: (projectId: string, exportId: string) => `${BASE}/${projectId}/exports/${exportId}`,
 }

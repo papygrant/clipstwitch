@@ -59,12 +59,15 @@ def get_source_video(project_id: str, service: Service) -> FileResponse:
     return FileResponse(service.source_path(project_id))
 
 
-@router.get("/{project_id}/banner.png")
-def get_banner(project_id: str, container: Annotated[Container, Depends(get_container)]) -> Response:
+@router.get("/{project_id}/overlay.png")
+def get_overlay(project_id: str, container: Annotated[Container, Depends(get_container)]) -> Response:
+    """The banner and frame drawn over the video, exactly as in the export."""
     project = container.projects.get_project(project_id)
-    banner = container.banner_renderer.render(project.branding, get_layout(project.layout_id).banner_slot)
+    overlay = container.overlay_composer.compose(
+        project.branding, project.frame, get_layout(project.layout_id)
+    )
     buffer = io.BytesIO()
-    banner.save(buffer, format="PNG")
+    overlay.save(buffer, format="PNG")
     return Response(content=buffer.getvalue(), media_type="image/png", headers={"Cache-Control": "no-store"})
 
 

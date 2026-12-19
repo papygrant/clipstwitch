@@ -58,9 +58,23 @@ export interface BrandingStyle {
   enabled: boolean
   channel_name: string
   show_twitch_logo: boolean
+  font_family: string
   background_color: string
   text_color: string
-  font_family: string
+  border_color: string
+}
+
+export interface FrameStyle {
+  enabled: boolean
+  frame_id: string
+}
+
+export interface FramePreset {
+  id: string
+  label: string
+  filename: string
+  /** Built-in frames cannot be deleted. */
+  builtin: boolean
 }
 
 export interface ExportedVideo {
@@ -84,10 +98,11 @@ export interface Project {
   subtitles: SubtitleCue[]
   subtitle_style: SubtitleStyle
   branding: BrandingStyle
+  frame: FrameStyle
 }
 
 export type ProjectEdit = Partial<
-  Pick<Project, 'name' | 'layout_id' | 'scenes' | 'subtitles' | 'subtitle_style' | 'branding'>
+  Pick<Project, 'name' | 'layout_id' | 'scenes' | 'subtitles' | 'subtitle_style' | 'branding' | 'frame'>
 >
 
 export interface VerticalLayout {
