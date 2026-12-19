@@ -1,3 +1,193 @@
 # ClipsTwitch
 
-Outil local pour transformer des clips Twitch horizontaux en vidéos verticales (TikTok, Reels, Shorts).
+Outil local qui transforme un clip Twitch horizontal (16:9) en vidéo verticale 1080×1920 pour
+TikTok, Instagram Reels et YouTube Shorts :
+
+- **cam en haut**, **bandeau de la chaîne** (logo Twitch + `papy_grant`) au milieu, **jeu en bas**,
+  sur un fond flou ;
+- **détection automatique de la cam** : l'outil trouve ton visage, cadre la cam en se calant sur les
+  bords de l'overlay, et **découpe le clip en scènes** quand la cam change de place ;
+- **sous-titres automatiques** avec Whisper (sur ta carte NVIDIA), modifiables mot par mot ;
+- **retouches manuelles** : déplacer ou redimensionner les cadres, couper ou supprimer une scène,
+  passer une scène en « plein cadre », changer le style des sous-titres et du bandeau ;
+- **aperçu vertical en direct**, avec les zones masquées par l'interface de TikTok, Reels et Shorts ;
+- **import par lien** : colle simplement le lien d'un clip Twitch ;
+- **dossiers d'enregistrement au choix** pour les clips horizontaux et les vidéos verticales.
+
+Tout tourne sur ton PC : aucune vidéo n'est envoyée sur Internet.
+
+---
+
+## 1. Installation (Windows)
+
+### Prérequis
+
+| Outil | Version | Vérifier dans un terminal |
+|---|---|---|
+| Python | 3.12 | `py -3.12 --version` |
+| Node.js | 20 ou plus (LTS) | `node --version` |
+| FFmpeg (build Gyan, « full ») | 6 ou plus | `ffmpeg -version` |
+| Pilote NVIDIA | récent | `nvidia-smi` |
+
+Avec winget : `winget install Python.Python.3.12 OpenJS.NodeJS.LTS Gyan.FFmpeg Git.Git`
+(puis redémarrer le terminal).
+
+> Pas besoin d'installer CUDA à part : les bibliothèques CUDA utilisées par Whisper
+> (`nvidia-cublas-cu12`, `nvidia-cudnn-cu12`) sont installées par `pip` avec le reste, et l'outil les
+> trouve tout seul.
+
+### Installer l'outil
+
+1. Récupère le code : `git clone https://github.com/papygrant/clipstwitch.git`
+2. Double-clique sur **`installer.bat`** (à refaire après chaque mise à jour du code).
+
+L'installation crée un environnement Python dans `backend/.venv` et installe l'interface dans
+`frontend/node_modules`. Au premier usage, l'outil télécharge aussi le petit modèle de détection de
+visage (MediaPipe) et le modèle Whisper (~1,6 Go pour `large-v3-turbo`) dans `backend/models`.
+
+## 2. Lancer l'outil
+
+Double-clique sur **`lancer.bat`** : deux fenêtres s'ouvrent (le serveur et l'interface), puis le
+navigateur sur <http://localhost:5173>. Pour arrêter, ferme les deux fenêtres.
+
+<details>
+<summary>Lancer à la main (sans les .bat)</summary>
+
+```bat
+cd backend
+.venv\Scripts\python -m uvicorn clipstwitch.main:create_app --factory --port 8000
+
+cd frontend
+npm run dev
+```
+</details>
+
+## 3. Utilisation
+
+1. **Importer** : glisse une vidéo dans la page d'accueil, ou colle le lien d'un clip Twitch.
+2. **Vérifier les scènes** : la détection de la cam se lance toute seule. Sur la vidéo source, le cadre
+   violet est la cam et le cadre vert le jeu. Fais glisser un cadre pour le déplacer, et sa poignée
+   ronde pour le redimensionner (les proportions restent bonnes automatiquement).
+   - La cam change de place ? Place la vidéo au bon instant et clique **« Couper la scène ici »**
+     (raccourci **S**), puis recadre la nouvelle scène.
+   - Pas de cam dans une scène, ou cam plein écran ? Choisis **« Plein cadre »**.
+3. **Sous-titres** : onglet *Sous-titres* → **« Générer avec Whisper »**, puis corrige les textes et
+   les temps. Taille, position, couleurs et majuscules se règlent au même endroit.
+4. **Chaîne** : nom de la chaîne, logo Twitch et couleurs du bandeau.
+5. **Export** : **« Exporter la vidéo verticale »**. La vidéo est encodée sur la carte graphique
+   (NVENC) et enregistrée dans ton dossier de vidéos verticales.
+
+Dans l'aperçu, les zones hachurées en rouge sont celles que couvre l'interface de la plateforme choisie
+(boutons, description). Garde-y le moins possible d'éléments importants.
+
+### Choisir les dossiers d'enregistrement
+
+Page **Réglages** (en haut à droite) : colle le chemin complet de chaque dossier (dans l'Explorateur :
+clic droit sur le dossier → « Copier en tant que chemin d'accès »). Par défaut :
+`Vidéos\ClipsTwitch\Horizontaux` et `Vidéos\ClipsTwitch\Verticaux`. Supprimer un projet dans l'outil
+ne supprime jamais tes vidéos.
+
+### Options avancées
+
+Crée un fichier `backend/.env` pour changer les réglages techniques :
+
+```ini
+CLIPSTWITCH_WHISPER_MODEL=large-v3-turbo   # tiny, base, small, medium, large-v3...
+CLIPSTWITCH_WHISPER_DEVICE=auto            # cuda, cpu ou auto
+CLIPSTWITCH_WHISPER_LANGUAGE=fr
+CLIPSTWITCH_VIDEO_ENCODER=h264_nvenc       # libx264 pour encoder sur le processeur
+CLIPSTWITCH_WORKSPACE_DIR=D:\ClipsTwitch\projets
+```
+
+## 4. Dépannage
+
+| Problème | Solution |
+|---|---|
+| « Serveur injoignable » | La fenêtre « ClipsTwitch - serveur » doit être ouverte ; lis l'erreur qu'elle affiche. |
+| `ffmpeg` introuvable | Réinstalle FFmpeg (`winget install Gyan.FFmpeg`) puis ouvre un nouveau terminal. |
+| Whisper lent | Il tourne sur le processeur : vérifie `nvidia-smi` et relance `installer.bat`. |
+| Encodeur GPU indisponible | L'outil repasse tout seul sur le processeur (plus lent, même qualité). |
+| La cam est mal cadrée | Corrige le cadre à la main : la détection n'est qu'un premier jet. |
+| Lien de clip refusé | Mets yt-dlp à jour : `backend\.venv\Scripts\pip install -U yt-dlp`. |
+
+---
+
+## 5. Architecture (pour faire évoluer l'outil)
+
+```
+backend/                       Serveur Python (FastAPI)
+  clipstwitch/
+    domain/                    Le métier, sans aucune dépendance technique
+      project.py               Projet, scènes, sous-titres, styles (modèles validés par Pydantic)
+      layout.py                Géométrie de la vidéo verticale + zones des plateformes
+      geometry.py              Rectangles normalisés (0..1), ajustement des proportions
+      scene_timeline.py        Règles de la timeline (tri, pas de trou, durée minimale)
+      preferences.py           Dossiers d'enregistrement
+    analysis/                  Détection automatique : visages, changements de scène, cadrage cam
+    transcription/             Whisper → mots horodatés → sous-titres courts
+    rendering/                 Export : graphe FFmpeg, sous-titres ASS, bandeau, encodeurs
+    media/                     Lecture vidéo (ffprobe, OpenCV), téléchargement par lien, noms de fichiers
+    storage/                   Sauvegarde des projets et des réglages (JSON)
+    jobs/                      Tâches longues en arrière-plan avec progression
+    services/                  Cas d'usage : ce que l'interface peut demander
+    api/                       Routes HTTP : traduisent le HTTP en appels de services, rien de plus
+    container.py               Le seul endroit où l'on choisit les implémentations concrètes
+  tests/                       Tests automatisés (pytest)
+
+frontend/                      Interface (Vue 3 + TypeScript + PrimeVue)
+  src/
+    domain/                    Types (miroir du backend) et logique pure : géométrie, timeline
+    api/                       Appels HTTP, un fichier par ressource
+    stores/                    État partagé (Pinia) : projet édité, lecture vidéo, mises en page
+    composables/               Logique réutilisable : suivi des tâches, glisser-déposer
+    preview/                   Dessin de l'aperçu vertical (mêmes calculs que l'export)
+    components/                Composants d'affichage, regroupés par écran
+    views/                     Pages : projets, éditeur, réglages
+```
+
+### Les règles qui gardent le code stable
+
+1. **Les dépendances vont vers le domaine.** `domain/` n'importe rien d'autre ; `api/` n'appelle que
+   `services/` ; seul `container.py` assemble les implémentations concrètes.
+2. **Chaque outil externe est derrière une interface** (`FaceDetector`, `Transcriber`,
+   `ClipDownloader`, encodeurs vidéo). On en change sans toucher au reste.
+3. **Les coordonnées de recadrage sont normalisées (0..1)** : un projet fonctionne quelle que soit la
+   résolution de la vidéo.
+4. **L'aperçu et l'export partagent les mêmes règles** (`geometry.py` ↔ `geometry.ts`,
+   `layout.py` fourni à l'interface par l'API). Si tu modifies l'une, modifie l'autre.
+5. **Les types du front (`frontend/src/domain/types.ts`) reflètent les modèles du back**
+   (`backend/clipstwitch/domain/`). Un champ ajouté d'un côté s'ajoute de l'autre.
+6. **Toute logique a son test.** Les tests doivent passer avant chaque modification.
+
+### Où ajouter une fonctionnalité
+
+| Je veux… | Je modifie… |
+|---|---|
+| Une nouvelle mise en page (ex. cam à gauche) | Déclarer un `VerticalLayout` dans `domain/layout.py` et l'ajouter à `LAYOUT_PRESETS` |
+| Ajuster les zones TikTok/Reels/Shorts | `PLATFORM_SAFE_ZONES` dans `domain/layout.py` |
+| Un autre détecteur de cam | Une classe avec `detect()` dans `analysis/face_detection.py`, branchée dans `create_face_detector` |
+| Un autre moteur de sous-titres | Une classe qui respecte `Transcriber`, branchée dans `container.py` |
+| Un réglage de style (ex. couleur de surlignage) | Le champ dans `domain/project.py` + `types.ts`, l'utiliser dans `rendering/` et `preview/`, le contrôle dans `components/editor/` |
+| Une nouvelle tâche longue (ex. publication sur TikTok) | Un module dédié (ex. `publishing/`) derrière une interface, une méthode `start_…` dans un service, une route dans `api/`, un `JobKind` |
+| Un nouvel onglet dans l'éditeur | Un composant dans `components/editor/` ajouté aux `Tabs` de `views/EditorView.vue` |
+
+### Lancer les tests
+
+```bat
+cd backend
+.venv\Scripts\pip install -e ".[dev]"
+.venv\Scripts\python -m pytest
+
+cd frontend
+npm test
+npm run typecheck
+```
+
+## Licences
+
+- Police [Inter](https://github.com/rsms/inter) (SIL Open Font License, voir
+  `backend/assets/fonts/Inter-OFL.txt`), proche de la police de l'interface Twitch. La police de
+  marque de Twitch (Roobert) n'est pas libre.
+- Twitch et son logo sont des marques de Twitch Interactive, Inc. : le logo sert ici uniquement à
+  signaler ta propre chaîne.
+- PrimeVue est utilisé en version 4 (licence MIT). La version 5 demande une clé de licence.

@@ -1,0 +1,38 @@
+import { requestJson } from './http'
+import type { Job, Project, ProjectEdit } from '@/domain/types'
+
+const BASE = '/api/projects'
+
+export const projectsApi = {
+  list: () => requestJson<Project[]>(BASE),
+
+  get: (projectId: string) => requestJson<Project>(`${BASE}/${projectId}`),
+
+  upload(file: File): Promise<Project> {
+    const form = new FormData()
+    form.append('video', file)
+    return requestJson<Project>(BASE, { method: 'POST', body: form })
+  },
+
+  importFromUrl: (url: string) =>
+    requestJson<Job>(`${BASE}/import-url`, { method: 'POST', body: JSON.stringify({ url }) }),
+
+  update: (projectId: string, edit: ProjectEdit) =>
+    requestJson<Project>(`${BASE}/${projectId}`, { method: 'PATCH', body: JSON.stringify(edit) }),
+
+  remove: (projectId: string) => requestJson<void>(`${BASE}/${projectId}`, { method: 'DELETE' }),
+
+  startAnalysis: (projectId: string) => requestJson<Job>(`${BASE}/${projectId}/analysis`, { method: 'POST' }),
+
+  startTranscription: (projectId: string) =>
+    requestJson<Job>(`${BASE}/${projectId}/transcription`, { method: 'POST' }),
+
+  startRender: (projectId: string) => requestJson<Job>(`${BASE}/${projectId}/renders`, { method: 'POST' }),
+
+  sourceUrl: (projectId: string) => `${BASE}/${projectId}/source`,
+
+  bannerUrl: (projectId: string, version: string) =>
+    `${BASE}/${projectId}/banner.png?v=${encodeURIComponent(version)}`,
+
+  exportUrl: (projectId: string, exportId: string) => `${BASE}/${projectId}/exports/${exportId}`,
+}

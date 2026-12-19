@@ -1,0 +1,94 @@
+"""HTTP routes for projects. Each route only translates HTTP to a ProjectService call."""
+
+import io
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, UploadFile
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, HttpUrl
+
+from ..container import Container
+from ..domain.layout import get_layout
+from ..domain.project import Project, ProjectEdit
+from ..jobs.job_manager import Job
+from ..services.project_service import ProjectService
+from .dependencies import get_container, get_project_service
+
+router = APIRouter(prefix="/api/projects", tags=["projects"])
+
+Service = Annotated[ProjectService, Depends(get_project_service)]
+
+
+class UrlImportRequest(BaseModel):
+    url: HttpUrl
+
+
+@router.get("")
+def list_projects(service: Service) -> list[Project]:
+    return service.list_projects()
+
+
+@router.post("", status_code=201)
+def create_project(video: UploadFile, service: Service) -> Project:
+    return service.create_from_upload(video.filename or "clip.mp4", video.file)
+
+
+@router.post("/import-url", status_code=202)
+def import_from_url(request: UrlImportRequest, service: Service) -> Job:
+    return service.start_import_from_url(str(request.url))
+
+
+@router.get("/{project_id}")
+def get_project(project_id: str, service: Service) -> Project:
+    return service.get_project(project_id)
+
+
+@router.patch("/{project_id}")
+def update_project(project_id: str, edit: ProjectEdit, service: Service) -> Project:
+    return service.update_project(project_id, edit)
+
+
+@router.delete("/{project_id}", status_code=204)
+def delete_project(project_id: str, service: Service) -> Response:
+    service.delete_project(project_id)
+    return Response(status_code=204)
+
+
+@router.get("/{project_id}/source")
+def get_source_video(project_id: str, service: Service) -> FileResponse:
+    return FileResponse(service.source_path(project_id))
+
+
+@router.get("/{project_id}/banner.png")
+def get_banner(project_id: str, container: Annotated[Container, Depends(get_container)]) -> Response:
+    project = container.projects.get_project(project_id)
+    banner = container.banner_renderer.render(project.branding, get_layout(project.layout_id).banner_slot)
+    buffer = io.BytesIO()
+    banner.save(buffer, format="PNG")
+    return Response(content=buffer.getvalue(), media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/{project_id}/jobs")
+def list_project_jobs(project_id: str, container: Annotated[Container, Depends(get_container)]) -> list[Job]:
+    return container.jobs.list_for_project(project_id)
+
+
+@router.post("/{project_id}/analysis", status_code=202)
+def start_analysis(project_id: str, service: Service) -> Job:
+    return service.start_analysis(project_id)
+
+
+@router.post("/{project_id}/transcription", status_code=202)
+def start_transcription(project_id: str, service: Service) -> Job:
+    return service.start_transcription(project_id)
+
+
+@router.post("/{project_id}/renders", status_code=202)
+def start_render(project_id: str, service: Service) -> Job:
+    return service.start_render(project_id)
+
+
+@router.get("/{project_id}/exports/{export_id}")
+def download_export(project_id: str, export_id: str, service: Service) -> FileResponse:
+    export_path = service.export_path(project_id, export_id)
+    return FileResponse(export_path, media_type="video/mp4", filename=export_path.name)

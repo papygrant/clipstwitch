@@ -1,0 +1,95 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { aspectRatioOf } from '@/domain/geometry'
+import { useEditorStore } from '@/stores/editorStore'
+import { usePlayerStore } from '@/stores/playerStore'
+import CropRectangle from './CropRectangle.vue'
+
+const props = defineProps<{ videoUrl: string }>()
+
+const editor = useEditorStore()
+const player = usePlayerStore()
+const stage = ref<HTMLElement | null>(null)
+const video = ref<HTMLVideoElement | null>(null)
+
+const currentScene = computed(() => editor.sceneAt(player.currentTime))
+const layout = computed(() => editor.verticalLayout)
+const gameSlot = computed(() =>
+  currentScene.value?.layout === 'split' ? layout.value?.game_slot : layout.value?.single_slot,
+)
+
+// Follow the playhead at display rate (the "timeupdate" event only fires a few times per second).
+let animationFrame = 0
+function followPlayhead(): void {
+  if (video.value) player.currentTime = video.value.currentTime
+  animationFrame = requestAnimationFrame(followPlayhead)
+}
+
+onMounted(() => {
+  player.attach(video.value)
+  animationFrame = requestAnimationFrame(followPlayhead)
+})
+onBeforeUnmount(() => {
+  cancelAnimationFrame(animationFrame)
+  player.attach(null)
+})
+</script>
+
+<template>
+  <div
+    ref="stage"
+    class="source-stage"
+    :style="{ aspectRatio: `${editor.project?.source.width} / ${editor.project?.source.height}` }"
+  >
+    <video
+      ref="video"
+      :src="props.videoUrl"
+      preload="auto"
+      playsinline
+      @click="player.togglePlayback()"
+      @play="player.isPlaying = true"
+      @pause="player.isPlaying = false"
+      @loadedmetadata="player.duration = video?.duration ?? 0"
+    />
+    <template v-if="currentScene && layout && gameSlot">
+      <CropRectangle
+        :rect="currentScene.game_crop"
+        :label="currentScene.layout === 'split' ? 'Jeu' : 'Plein cadre'"
+        color="#00c8af"
+        :target-aspect-ratio="aspectRatioOf(gameSlot)"
+        :source-aspect-ratio="editor.sourceAspectRatio"
+        :reference-element="stage"
+        @update:rect="editor.updateSceneCrop(currentScene.id, 'game_crop', $event)"
+      />
+      <CropRectangle
+        v-if="currentScene.layout === 'split' && currentScene.cam_crop"
+        :rect="currentScene.cam_crop"
+        label="Cam"
+        color="#9146ff"
+        :target-aspect-ratio="aspectRatioOf(layout.cam_slot)"
+        :source-aspect-ratio="editor.sourceAspectRatio"
+        :reference-element="stage"
+        @update:rect="editor.updateSceneCrop(currentScene.id, 'cam_crop', $event)"
+      />
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.source-stage {
+  position: relative;
+  width: 100%;
+  background: #000;
+  border-radius: 8px;
+  overflow: hidden;
+  user-select: none;
+}
+
+video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+</style>

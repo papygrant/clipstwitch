@@ -1,0 +1,88 @@
+// Draws an approximation of the exported frame on a canvas, from the playing source video.
+// The geometry is the same as the FFmpeg export (backend/clipstwitch/rendering/filter_graph.py).
+import { FULL_FRAME, fitAspectRatio } from '@/domain/geometry'
+import type { CanvasSlot, NormalizedRect, Scene, SubtitleCue, SubtitleStyle, VerticalLayout } from '@/domain/types'
+
+export interface FrameContent {
+  video: HTMLVideoElement
+  scene: Scene | undefined
+  layout: VerticalLayout
+  banner: HTMLImageElement | null
+  activeCue: SubtitleCue | undefined
+  subtitleStyle: SubtitleStyle
+}
+
+const BACKGROUND_FILTER = 'blur(28px) brightness(0.8)'
+
+export class VerticalFrameRenderer {
+  constructor(private readonly context: CanvasRenderingContext2D) {}
+
+  draw(content: FrameContent): void {
+    const { video, scene, layout } = content
+    const context = this.context
+    context.fillStyle = '#000'
+    context.fillRect(0, 0, layout.canvas_width, layout.canvas_height)
+    if (video.readyState < 2 || !video.videoWidth) return
+
+    const sourceAspectRatio = video.videoWidth / video.videoHeight
+    this.drawBackground(video, layout, sourceAspectRatio)
+    if (scene?.layout === 'split' && scene.cam_crop) {
+      this.drawCrop(video, scene.cam_crop, layout.cam_slot, sourceAspectRatio)
+      this.drawCrop(video, scene.game_crop, layout.game_slot, sourceAspectRatio)
+    } else if (scene) {
+      this.drawCrop(video, scene.game_crop, layout.single_slot, sourceAspectRatio)
+    }
+    if (content.banner?.complete && content.banner.naturalWidth) {
+      const slot = layout.banner_slot
+      context.drawImage(content.banner, slot.x, slot.y, slot.width, slot.height)
+    }
+    if (content.activeCue && content.subtitleStyle.enabled) {
+      this.drawSubtitle(content.activeCue, content.subtitleStyle, layout)
+    }
+  }
+
+  private drawBackground(video: HTMLVideoElement, layout: VerticalLayout, sourceAspectRatio: number): void {
+    const crop = fitAspectRatio(FULL_FRAME, layout.canvas_width / layout.canvas_height, sourceAspectRatio)
+    this.context.save()
+    this.context.filter = BACKGROUND_FILTER
+    const fullCanvas = { x: 0, y: 0, width: layout.canvas_width, height: layout.canvas_height }
+    this.drawCrop(video, crop, fullCanvas, sourceAspectRatio)
+    this.context.restore()
+  }
+
+  private drawCrop(video: HTMLVideoElement, crop: NormalizedRect, slot: CanvasSlot, sourceAspectRatio: number): void {
+    const fitted = fitAspectRatio(crop, slot.width / slot.height, sourceAspectRatio)
+    this.context.drawImage(
+      video,
+      fitted.x * video.videoWidth,
+      fitted.y * video.videoHeight,
+      fitted.width * video.videoWidth,
+      fitted.height * video.videoHeight,
+      slot.x,
+      slot.y,
+      slot.width,
+      slot.height,
+    )
+  }
+
+  private drawSubtitle(cue: SubtitleCue, style: SubtitleStyle, layout: VerticalLayout): void {
+    const context = this.context
+    const text = style.uppercase ? cue.text.toUpperCase() : cue.text
+    const fontWeight = style.font_family.includes('Black') ? 900 : style.font_family.includes('Extra') ? 800 : 600
+    context.save()
+    context.font = `${fontWeight} ${style.font_size}px Inter`
+    context.textAlign = 'center'
+    context.textBaseline = 'middle'
+    context.lineJoin = 'round'
+    const x = layout.canvas_width / 2
+    const y = layout.subtitle_center_y + style.vertical_offset
+    if (style.outline_width > 0) {
+      context.strokeStyle = style.outline_color
+      context.lineWidth = style.outline_width * 2
+      context.strokeText(text, x, y, layout.canvas_width - 120)
+    }
+    context.fillStyle = style.text_color
+    context.fillText(text, x, y, layout.canvas_width - 120)
+    context.restore()
+  }
+}
