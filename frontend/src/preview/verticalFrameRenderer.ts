@@ -1,7 +1,15 @@
 // Draws an approximation of the exported frame on a canvas, from the playing source video.
 // The geometry is the same as the FFmpeg export (backend/clipstwitch/rendering/filter_graph.py).
 import { FULL_FRAME, fitAspectRatio } from '@/domain/geometry'
-import type { CanvasSlot, NormalizedRect, Scene, SubtitleCue, SubtitleStyle, VerticalLayout } from '@/domain/types'
+import type {
+  CanvasSlot,
+  IntroText,
+  NormalizedRect,
+  Scene,
+  SubtitleCue,
+  SubtitleStyle,
+  VerticalLayout,
+} from '@/domain/types'
 
 export interface FrameContent {
   video: HTMLVideoElement
@@ -9,6 +17,10 @@ export interface FrameContent {
   layout: VerticalLayout
   /** Banner + frame, full canvas size, rendered by the backend like in the export. */
   overlay: HTMLImageElement | null
+  /** Intro text image (full canvas), shown at the start of the video. */
+  introImage: HTMLImageElement | null
+  introText: IntroText
+  timeSeconds: number
   activeCue: SubtitleCue | undefined
   subtitleStyle: SubtitleStyle
 }
@@ -36,6 +48,7 @@ export class VerticalFrameRenderer {
     if (content.overlay?.complete && content.overlay.naturalWidth) {
       context.drawImage(content.overlay, 0, 0, layout.canvas_width, layout.canvas_height)
     }
+    this.drawIntroText(content)
     if (content.activeCue && content.subtitleStyle.enabled) {
       this.drawSubtitle(content.activeCue, content.subtitleStyle, layout)
     }
@@ -63,6 +76,19 @@ export class VerticalFrameRenderer {
       slot.width,
       slot.height,
     )
+  }
+
+  /** Same timing as the export: fully visible, then faded out at the end of its duration. */
+  private drawIntroText({ introImage, introText, timeSeconds, layout }: FrameContent): void {
+    if (!introText.enabled || !introImage?.complete || !introImage.naturalWidth) return
+    if (timeSeconds > introText.duration_seconds) return
+    const fadeStart = introText.duration_seconds - introText.fade_out_seconds
+    const opacity =
+      timeSeconds <= fadeStart ? 1 : (introText.duration_seconds - timeSeconds) / introText.fade_out_seconds
+    this.context.save()
+    this.context.globalAlpha = Math.max(opacity, 0)
+    this.context.drawImage(introImage, 0, 0, layout.canvas_width, layout.canvas_height)
+    this.context.restore()
   }
 
   private drawSubtitle(cue: SubtitleCue, style: SubtitleStyle, layout: VerticalLayout): void {

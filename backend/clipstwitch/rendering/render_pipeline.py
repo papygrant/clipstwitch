@@ -11,7 +11,8 @@ from ..domain.project import Project
 from ..domain.scene_timeline import normalize_timeline
 from .ass_subtitles import build_ass_document
 from .ffmpeg_runner import FfmpegError, run_ffmpeg
-from .filter_graph import OverlayInputs, build_filter_graph
+from .filter_graph import OverlayImage, OverlayInputs, build_filter_graph
+from .intro_text_renderer import IntroTextRenderer
 from .overlay_composer import OverlayComposer
 from .video_encoders import FALLBACK_VIDEO_ENCODER, encoder_arguments
 
@@ -20,6 +21,7 @@ logger = logging.getLogger(__name__)
 ProgressCallback = Callable[[float, str], None]
 
 OVERLAY_FILENAME = "overlay.png"
+INTRO_TEXT_FILENAME = "intro.png"
 SUBTITLES_FILENAME = "subtitles.ass"
 FONTS_DIRNAME = "fonts"
 
@@ -42,6 +44,7 @@ class VerticalVideoRenderer:
         self._ffmpeg_binary = ffmpeg_binary
         self._video_encoder = video_encoder
         self._overlay_composer = overlay_composer
+        self._intro_text_renderer = IntroTextRenderer(fonts_dir)
 
     def render(self, request: RenderRequest, report_progress: ProgressCallback) -> None:
         project = request.project
@@ -76,11 +79,22 @@ class VerticalVideoRenderer:
 
     def _prepare_overlays(self, project: Project, work_dir: Path) -> OverlayInputs:
         layout = get_layout(project.layout_id)
-        overlay_label = None
+        images: list[OverlayImage] = []
         if not self._overlay_composer.is_empty(project.branding, project.frame):
             overlay = self._overlay_composer.compose(project.branding, project.frame, layout)
             overlay.save(work_dir / OVERLAY_FILENAME)
-            overlay_label = "1:v"
+            images.append(OverlayImage(OVERLAY_FILENAME))
+
+        intro = project.intro_text
+        if intro.is_visible:
+            self._intro_text_renderer.render(intro, layout).save(work_dir / INTRO_TEXT_FILENAME)
+            images.append(
+                OverlayImage(
+                    INTRO_TEXT_FILENAME,
+                    visible_seconds=min(intro.duration_seconds, project.source.duration_seconds),
+                    fade_out_seconds=intro.fade_out_seconds,
+                )
+            )
 
         subtitles_filename = None
         if project.subtitle_style.enabled and project.subtitles:
@@ -90,7 +104,7 @@ class VerticalVideoRenderer:
             subtitles_filename = SUBTITLES_FILENAME
 
         return OverlayInputs(
-            overlay_label=overlay_label, subtitles_filename=subtitles_filename, fonts_dirname=FONTS_DIRNAME
+            images=images, subtitles_filename=subtitles_filename, fonts_dirname=FONTS_DIRNAME
         )
 
     def _ffmpeg_arguments(
@@ -102,8 +116,9 @@ class VerticalVideoRenderer:
         filter_graph = build_filter_graph(scenes, project.source, layout, overlays)
 
         inputs = ["-i", str(request.source_path.resolve())]
-        if overlays.overlay_label:
-            inputs += ["-loop", "1", "-i", OVERLAY_FILENAME]
+        frame_rate = f"{project.source.frame_rate:.3f}"
+        for image in overlays.images:
+            inputs += ["-loop", "1", "-framerate", frame_rate, "-i", image.filename]
         audio = ["-map", "0:a:0", "-c:a", "aac", "-b:a", "192k"] if project.source.has_audio else []
 
         def for_encoder(encoder: str) -> list[str]:

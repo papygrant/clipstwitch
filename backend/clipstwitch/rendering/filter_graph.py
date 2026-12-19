@@ -1,11 +1,11 @@
 """Builds the FFmpeg filter graph that composes the vertical video, scene by scene.
 
 For each scene the source is trimmed, then cropped into the layout's slots over a blurred
-background. The scenes are concatenated, then the overlay (banner, frame) and the subtitles
-are drawn on top.
+background. The scenes are concatenated, then full-canvas images (banner and frame, intro
+text...) and the subtitles are drawn on top.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from ..domain.geometry import NormalizedRect, fit_aspect_ratio
 from ..domain.layout import CanvasSlot, VerticalLayout
@@ -18,12 +18,22 @@ BACKGROUND_BRIGHTNESS = -0.18
 
 
 @dataclass(frozen=True)
-class OverlayInputs:
-    """Labels of the optional extra inputs, ``None`` when not used."""
+class OverlayImage:
+    """A transparent image of the canvas size, laid over the video."""
 
-    overlay_label: str | None  # full-canvas transparent image: banner + frame
-    subtitles_filename: str | None
-    fonts_dirname: str
+    filename: str
+    # Shown only during the first seconds (then faded out); ``None`` = the whole video.
+    visible_seconds: float | None = None
+    fade_out_seconds: float = 0.0
+
+
+@dataclass(frozen=True)
+class OverlayInputs:
+    """What is drawn over the composed scenes. Image ``i`` is FFmpeg input ``i + 1``."""
+
+    images: list[OverlayImage] = field(default_factory=list)
+    subtitles_filename: str | None = None
+    fonts_dirname: str = "fonts"
 
 
 def build_filter_graph(
@@ -38,9 +48,19 @@ def build_filter_graph(
     chains.append(f"{scene_labels}concat=n={len(scenes)}:v=1:a=0[composed]")
 
     current_label = "composed"
-    if overlays.overlay_label:
-        chains.append(f"[{current_label}][{overlays.overlay_label}]overlay=0:0:shortest=1[dressed]")
-        current_label = "dressed"
+    for index, image in enumerate(overlays.images):
+        image_label = f"{index + 1}:v"
+        overlay_options = "0:0:shortest=1"
+        if image.visible_seconds is not None:
+            fade_start = max(image.visible_seconds - image.fade_out_seconds, 0)
+            chains.append(
+                f"[{image_label}]format=rgba,"
+                f"fade=t=out:st={fade_start:.3f}:d={image.fade_out_seconds:.3f}:alpha=1[image{index}]"
+            )
+            image_label = f"image{index}"
+            overlay_options += f":enable='lte(t,{image.visible_seconds:.3f})'"
+        chains.append(f"[{current_label}][{image_label}]overlay={overlay_options}[dressed{index}]")
+        current_label = f"dressed{index}"
     final_filters = ["format=yuv420p"]
     if overlays.subtitles_filename:
         final_filters.insert(0, f"ass={overlays.subtitles_filename}:fontsdir={overlays.fonts_dirname}")

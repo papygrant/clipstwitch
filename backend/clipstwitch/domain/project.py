@@ -97,6 +97,28 @@ class BrandingStyle(BaseModel):
     border_color: str = TWITCH_BLACK
 
 
+class IntroText(BaseModel):
+    """A title shown at the start of the video, which fades out after a few seconds."""
+
+    enabled: bool = False
+    text: str = "Regarde ça !"
+    duration_seconds: float = Field(default=3.0, ge=0.5, le=15)
+    fade_out_seconds: float = Field(default=0.4, ge=0, le=2)
+    # Center of the text box, in fractions (0..1) of the vertical video's width and height.
+    center_x: float = Field(default=0.5, ge=0, le=1)
+    center_y: float = Field(default=0.62, ge=0, le=1)
+    font_family: str = "Inter Black"
+    font_size: int = Field(default=84, ge=20, le=240)
+    text_color: str = TWITCH_WHITE
+    show_background: bool = True
+    background_color: str = TWITCH_PURPLE
+    background_opacity: float = Field(default=0.9, ge=0, le=1)
+
+    @property
+    def is_visible(self) -> bool:
+        return self.enabled and bool(self.text.strip())
+
+
 class ExportedVideo(BaseModel):
     """A vertical video produced from the project, wherever the user chose to save it."""
 
@@ -127,6 +149,7 @@ class Project(BaseModel):
     subtitle_style: SubtitleStyle = Field(default_factory=SubtitleStyle)
     branding: BrandingStyle = Field(default_factory=BrandingStyle)
     frame: FrameStyle = Field(default_factory=FrameStyle)
+    intro_text: IntroText = Field(default_factory=IntroText)
 
 
 class ProjectEdit(BaseModel):
@@ -139,6 +162,7 @@ class ProjectEdit(BaseModel):
     subtitle_style: SubtitleStyle | None = None
     branding: BrandingStyle | None = None
     frame: FrameStyle | None = None
+    intro_text: IntroText | None = None
 
     def apply_to(self, project: Project) -> Project:
         changed_fields = {

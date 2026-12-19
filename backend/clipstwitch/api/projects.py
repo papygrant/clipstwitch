@@ -5,6 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, UploadFile
 from fastapi.responses import FileResponse, Response
+from PIL import Image
 from pydantic import BaseModel, HttpUrl
 
 from ..container import Container
@@ -66,9 +67,15 @@ def get_overlay(project_id: str, container: Annotated[Container, Depends(get_con
     overlay = container.overlay_composer.compose(
         project.branding, project.frame, get_layout(project.layout_id)
     )
-    buffer = io.BytesIO()
-    overlay.save(buffer, format="PNG")
-    return Response(content=buffer.getvalue(), media_type="image/png", headers={"Cache-Control": "no-store"})
+    return _png_response(overlay)
+
+
+@router.get("/{project_id}/intro.png")
+def get_intro_text(project_id: str, container: Annotated[Container, Depends(get_container)]) -> Response:
+    """The intro text drawn over the first seconds, exactly as in the export."""
+    project = container.projects.get_project(project_id)
+    image = container.intro_text_renderer.render(project.intro_text, get_layout(project.layout_id))
+    return _png_response(image)
 
 
 @router.get("/{project_id}/jobs")
@@ -95,3 +102,9 @@ def start_render(project_id: str, service: Service) -> Job:
 def download_export(project_id: str, export_id: str, service: Service) -> FileResponse:
     export_path = service.export_path(project_id, export_id)
     return FileResponse(export_path, media_type="video/mp4", filename=export_path.name)
+
+
+def _png_response(image: Image.Image) -> Response:
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return Response(content=buffer.getvalue(), media_type="image/png", headers={"Cache-Control": "no-store"})

@@ -39,6 +39,22 @@ watch(
   { immediate: true, deep: true },
 )
 
+// The intro text image is drawn by the backend too.
+const introImage = new Image()
+let introTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  () => editor.project?.intro_text,
+  () => {
+    clearTimeout(introTimer)
+    introTimer = setTimeout(async () => {
+      if (!editor.project) return
+      await editor.flushSave()
+      introImage.src = projectsApi.introTextUrl(editor.project.id, editor.project.updated_at)
+    }, OVERLAY_REFRESH_DELAY_MS)
+  },
+  { immediate: true, deep: true },
+)
+
 let animationFrame = 0
 let renderer: VerticalFrameRenderer | null = null
 
@@ -51,6 +67,9 @@ function drawLoop(): void {
       scene: editor.sceneAt(time),
       layout: layout.value,
       overlay,
+      introImage,
+      introText: project.intro_text,
+      timeSeconds: time,
       activeCue: project.subtitles.find((cue) => time >= cue.start_seconds && time < cue.end_seconds),
       subtitleStyle: project.subtitle_style,
     })
@@ -74,6 +93,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   cancelAnimationFrame(animationFrame)
   clearTimeout(overlayTimer)
+  clearTimeout(introTimer)
 })
 </script>
 

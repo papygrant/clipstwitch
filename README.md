@@ -9,6 +9,8 @@ TikTok, Instagram Reels et YouTube Shorts :
   propre visuel en PNG ;
 - **détection automatique de la cam** : l'outil trouve ton visage, cadre la cam en se calant sur les
   bords de l'overlay, et **découpe le clip en scènes** quand la cam change de place ;
+- **texte d'intro** au début de la vidéo, qui s'efface au bout de quelques secondes (position,
+  taille, durée, couleurs du texte et du fond au choix) ;
 - **sous-titres automatiques** avec Whisper (sur ta carte NVIDIA), modifiables mot par mot ;
 - **retouches manuelles** : déplacer les cadres de capture ou les redimensionner par n'importe lequel
   des 4 coins, couper ou supprimer une scène,
@@ -76,10 +78,13 @@ npm run dev
    - Pas de cam dans une scène, ou cam plein écran ? Choisis **« Plein cadre »**.
 3. **Sous-titres** : onglet *Sous-titres* → **« Générer avec Whisper »**, puis corrige les textes et
    les temps. Taille, position, couleurs et majuscules se règlent au même endroit.
-4. **Habillage** : nom de la chaîne, logo Twitch et couleurs du bandeau ; cadre autour de la vidéo
+4. **Intro** : coche « Texte d'intro », écris ton titre (Entrée pour aller à la ligne), puis règle
+   sa durée, sa position (boutons En haut / Au milieu / En bas ou curseurs), sa taille et ses
+   couleurs. « Revoir l'intro » remet la vidéo au début pour la prévisualiser.
+5. **Habillage** : nom de la chaîne, logo Twitch et couleurs du bandeau ; cadre autour de la vidéo
    (à cocher), choix du visuel ou import de ton propre PNG (centre transparent : les coins gardent
    leur forme, les bords s'étirent).
-5. **Export** : **« Exporter la vidéo verticale »**. La vidéo est encodée sur la carte graphique
+6. **Export** : **« Exporter la vidéo verticale »**. La vidéo est encodée sur la carte graphique
    (NVENC) et enregistrée dans ton dossier de vidéos verticales.
 
 Dans l'aperçu, les zones hachurées en rouge sont celles que couvre l'interface de la plateforme choisie
@@ -176,6 +181,7 @@ frontend/                      Interface (Vue 3 + TypeScript + PrimeVue)
 | Un autre moteur de sous-titres | Une classe qui respecte `Transcriber`, branchée dans `container.py` |
 | Un réglage de style (ex. couleur de surlignage) | Le champ dans `domain/project.py` + `types.ts`, l'utiliser dans `rendering/` et `preview/`, le contrôle dans `components/editor/` |
 | Une nouvelle tâche longue (ex. publication sur TikTok) | Un module dédié (ex. `publishing/`) derrière une interface, une méthode `start_…` dans un service, une route dans `api/`, un `JobKind` |
+| Un autre élément affiché quelques secondes (ex. texte de fin) | Un renderer d'image dans `rendering/` (comme `intro_text_renderer.py`), ajouté aux `OverlayImage` dans `render_pipeline.py` avec ses horaires |
 | Un nouvel onglet dans l'éditeur | Un composant dans `components/editor/` ajouté aux `Tabs` de `views/EditorView.vue` |
 
 ### Lancer les tests

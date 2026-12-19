@@ -35,5 +35,9 @@ export const projectsApi = {
   overlayUrl: (projectId: string, version: string) =>
     `${BASE}/${projectId}/overlay.png?v=${encodeURIComponent(version)}`,
 
+  /** The intro text image, exactly as in the export. */
+  introTextUrl: (projectId: string, version: string) =>
+    `${BASE}/${projectId}/intro.png?v=${encodeURIComponent(version)}`,
+
   exportUrl: (projectId: string, exportId: string) => `${BASE}/${projectId}/exports/${exportId}`,
 }

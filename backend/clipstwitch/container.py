@@ -6,6 +6,7 @@ from .analysis.face_detection import create_face_detector
 from .analysis.scene_analyzer import SceneAnalyzer
 from .jobs.job_manager import JobManager
 from .media.clip_downloader import YtDlpClipDownloader
+from .rendering.intro_text_renderer import IntroTextRenderer
 from .rendering.overlay_composer import OverlayComposer
 from .rendering.render_pipeline import VerticalVideoRenderer
 from .services.preferences_service import PreferencesService
@@ -25,6 +26,7 @@ class Container:
     projects: ProjectService
     frames: FrameLibrary
     overlay_composer: OverlayComposer
+    intro_text_renderer: IntroTextRenderer
 
 
 def build_container(settings: Settings) -> Container:
@@ -62,4 +64,5 @@ def build_container(settings: Settings) -> Container:
         projects=projects,
         frames=frames,
         overlay_composer=overlay_composer,
+        intro_text_renderer=IntroTextRenderer(settings.fonts_dir),
     )

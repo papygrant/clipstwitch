@@ -10,6 +10,7 @@ from clipstwitch.container import Container
 from clipstwitch.domain.preferences import StoragePreferences
 from clipstwitch.jobs.job_manager import JobManager
 from clipstwitch.main import create_app
+from clipstwitch.rendering.intro_text_renderer import IntroTextRenderer
 from clipstwitch.rendering.overlay_composer import OverlayComposer
 from clipstwitch.rendering.render_pipeline import VerticalVideoRenderer
 from clipstwitch.services.preferences_service import PreferencesService
@@ -55,6 +56,7 @@ def client(tmp_path, moving_square_video):
         projects=projects,
         frames=frames,
         overlay_composer=overlay_composer,
+        intro_text_renderer=IntroTextRenderer(settings.fonts_dir),
     )
     with TestClient(create_app(settings, container)) as test_client:
         yield test_client
@@ -83,12 +85,15 @@ def test_full_editing_flow(client, moving_square_video):
     assert len(project["scenes"]) == 2
     assert [cue["text"] for cue in project["subtitles"]] == ["Salut le chat !"]
 
+    intro = {**project["intro_text"], "enabled": True, "text": "Le boss final !", "duration_seconds": 1.5}
     edited = client.patch(
         f"/api/projects/{project['id']}",
-        json={"branding": {**project["branding"], "channel_name": "papy_grant"}},
+        json={"branding": {**project["branding"], "channel_name": "papy_grant"}, "intro_text": intro},
     ).json()
     assert edited["branding"]["channel_name"] == "papy_grant"
-    assert client.get(f"/api/projects/{project['id']}/overlay.png").headers["content-type"] == "image/png"
+    assert edited["intro_text"]["text"] == "Le boss final !"
+    for image in ("overlay.png", "intro.png"):
+        assert client.get(f"/api/projects/{project['id']}/{image}").headers["content-type"] == "image/png"
 
     render_job = wait_for_job(client, client.post(f"/api/projects/{project['id']}/renders").json())
     download = client.get(f"/api/projects/{project['id']}/exports/{render_job['result']['export_id']}")
