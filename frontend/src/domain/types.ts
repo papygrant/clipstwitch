@@ -1,0 +1,133 @@
+// Mirrors the backend models (backend/clipstwitch/domain). Keep both sides in sync.
+
+/** Rectangle in fractions (0..1) of the source frame. */
+export interface NormalizedRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** Rectangle in pixels of the vertical canvas. */
+export interface CanvasSlot {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface SourceVideo {
+  filename: string
+  duration_seconds: number
+  width: number
+  height: number
+  frame_rate: number
+  has_audio: boolean
+}
+
+export type SceneLayout = 'split' | 'single'
+
+export interface Scene {
+  id: string
+  start_seconds: number
+  end_seconds: number
+  layout: SceneLayout
+  cam_crop: NormalizedRect | null
+  game_crop: NormalizedRect
+}
+
+export interface SubtitleCue {
+  id: string
+  start_seconds: number
+  end_seconds: number
+  text: string
+}
+
+export interface SubtitleStyle {
+  enabled: boolean
+  font_family: string
+  font_size: number
+  text_color: string
+  outline_color: string
+  outline_width: number
+  uppercase: boolean
+  vertical_offset: number
+}
+
+export interface BrandingStyle {
+  enabled: boolean
+  channel_name: string
+  show_twitch_logo: boolean
+  background_color: string
+  text_color: string
+  font_family: string
+}
+
+export interface ExportedVideo {
+  id: string
+  /** Absolute path of the vertical video on the computer. */
+  path: string
+  created_at: string
+}
+
+export interface Project {
+  id: string
+  name: string
+  created_at: string
+  updated_at: string
+  source: SourceVideo
+  /** Absolute path of the horizontal video on the computer. */
+  source_path: string
+  exports: ExportedVideo[]
+  layout_id: string
+  scenes: Scene[]
+  subtitles: SubtitleCue[]
+  subtitle_style: SubtitleStyle
+  branding: BrandingStyle
+}
+
+export type ProjectEdit = Partial<
+  Pick<Project, 'name' | 'layout_id' | 'scenes' | 'subtitles' | 'subtitle_style' | 'branding'>
+>
+
+export interface VerticalLayout {
+  id: string
+  label: string
+  canvas_width: number
+  canvas_height: number
+  cam_slot: CanvasSlot
+  banner_slot: CanvasSlot
+  game_slot: CanvasSlot
+  single_slot: CanvasSlot
+  subtitle_center_y: number
+}
+
+export interface SafeZone {
+  platform: string
+  label: string
+  top: number
+  bottom: number
+  left: number
+  right: number
+}
+
+export type JobKind = 'import' | 'analysis' | 'transcription' | 'render'
+export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed'
+
+export interface Job {
+  id: string
+  project_id: string | null
+  kind: JobKind
+  status: JobStatus
+  progress: number
+  message: string
+  error: string | null
+  result: Record<string, unknown> | null
+}
+
+export interface StoragePreferences {
+  /** Folder where imported horizontal clips are saved. */
+  sources_dir: string
+  /** Folder where exported vertical videos are saved. */
+  exports_dir: string
+}

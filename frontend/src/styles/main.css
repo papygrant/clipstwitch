@@ -1,0 +1,68 @@
+@font-face {
+  font-family: 'Inter';
+  font-weight: 600;
+  src: url('/assets/fonts/Inter-SemiBold.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Inter';
+  font-weight: 800;
+  src: url('/assets/fonts/Inter-ExtraBold.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Inter';
+  font-weight: 900;
+  src: url('/assets/fonts/Inter-Black.ttf') format('truetype');
+}
+
+:root {
+  --twitch-purple: #9146ff;
+  --twitch-dark: #0e0e10;
+  --surface-panel: #18181b;
+  --surface-raised: #1f1f23;
+  --border-subtle: #2f2f35;
+  --text-muted: #adadb8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--twitch-dark);
+  color: #efeff1;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+}
+
+#app {
+  min-height: 100vh;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.panel {
+  background: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}

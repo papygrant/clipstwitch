@@ -1,0 +1,122 @@
+"""End to end through the HTTP API: upload, analyse, transcribe, edit, export."""
+
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from clipstwitch.analysis.scene_analyzer import SceneAnalyzer
+from clipstwitch.container import Container
+from clipstwitch.domain.preferences import StoragePreferences
+from clipstwitch.jobs.job_manager import JobManager
+from clipstwitch.main import create_app
+from clipstwitch.rendering.banner_renderer import BannerRenderer
+from clipstwitch.rendering.render_pipeline import VerticalVideoRenderer
+from clipstwitch.services.preferences_service import PreferencesService
+from clipstwitch.services.project_service import ProjectService
+from clipstwitch.settings import Settings
+from clipstwitch.storage.preferences_repository import PreferencesRepository
+from clipstwitch.storage.project_repository import ProjectRepository
+from clipstwitch.transcription.transcriber import TranscribedWord
+
+from .fakes import BrightSquareFaceDetector, CopyingClipDownloader, ScriptedTranscriber
+
+
+@pytest.fixture
+def client(tmp_path, moving_square_video):
+    settings = Settings(workspace_dir=tmp_path / "workspace", video_encoder="libx264")
+    default_folders = StoragePreferences(
+        sources_dir=tmp_path / "horizontal", exports_dir=tmp_path / "vertical"
+    )
+    preferences = PreferencesService(PreferencesRepository(settings.preferences_file, default_folders))
+    jobs = JobManager()
+    projects = ProjectService(
+        repository=ProjectRepository(settings.projects_dir),
+        preferences=preferences,
+        jobs=jobs,
+        scene_analyzer_factory=lambda: SceneAnalyzer(BrightSquareFaceDetector()),
+        transcriber=ScriptedTranscriber(
+            [TranscribedWord(0.5, 1.0, "Salut"), TranscribedWord(1.0, 1.5, "le chat !")]
+        ),
+        renderer=VerticalVideoRenderer(settings.fonts_dir, settings.ffmpeg_binary, settings.video_encoder),
+        clip_downloader=CopyingClipDownloader(moving_square_video),
+        ffprobe_binary=settings.ffprobe_binary,
+    )
+    container = Container(
+        settings=settings,
+        jobs=jobs,
+        preferences=preferences,
+        projects=projects,
+        banner_renderer=BannerRenderer(settings.fonts_dir),
+    )
+    with TestClient(create_app(settings, container)) as test_client:
+        yield test_client
+
+
+def wait_for_job(client: TestClient, job: dict, timeout_seconds: float = 60) -> dict:
+    deadline = time.monotonic() + timeout_seconds
+    while job["status"] in ("queued", "running"):
+        assert time.monotonic() < deadline, "la tâche ne se termine pas"
+        time.sleep(0.2)
+        job = client.get(f"/api/jobs/{job['id']}").json()
+    assert job["status"] == "succeeded", job["error"]
+    return job
+
+
+def test_full_editing_flow(client, moving_square_video):
+    with moving_square_video.open("rb") as video:
+        response = client.post("/api/projects", files={"video": ("mon clip.mp4", video, "video/mp4")})
+    assert response.status_code == 201
+    project = response.json()
+    assert project["name"] == "mon clip" and len(project["scenes"]) == 1
+
+    wait_for_job(client, client.post(f"/api/projects/{project['id']}/analysis").json())
+    wait_for_job(client, client.post(f"/api/projects/{project['id']}/transcription").json())
+    project = client.get(f"/api/projects/{project['id']}").json()
+    assert len(project["scenes"]) == 2
+    assert [cue["text"] for cue in project["subtitles"]] == ["Salut le chat !"]
+
+    edited = client.patch(
+        f"/api/projects/{project['id']}",
+        json={"branding": {**project["branding"], "channel_name": "papy_grant"}},
+    ).json()
+    assert edited["branding"]["channel_name"] == "papy_grant"
+    assert client.get(f"/api/projects/{project['id']}/banner.png").headers["content-type"] == "image/png"
+
+    render_job = wait_for_job(client, client.post(f"/api/projects/{project['id']}/renders").json())
+    download = client.get(f"/api/projects/{project['id']}/exports/{render_job['result']['export_id']}")
+    assert download.status_code == 200 and len(download.content) > 10_000
+    assert render_job["result"]["path"].endswith("mon clip - vertical.mp4")
+
+
+def test_videos_are_saved_in_the_folders_chosen_by_the_user(client, moving_square_video, tmp_path):
+    chosen = {"sources_dir": str(tmp_path / "mes clips"), "exports_dir": str(tmp_path / "mes shorts")}
+    assert client.put("/api/preferences", json=chosen).status_code == 200
+
+    with moving_square_video.open("rb") as video:
+        project = client.post("/api/projects", files={"video": ("clip.mp4", video, "video/mp4")}).json()
+    render_job = wait_for_job(client, client.post(f"/api/projects/{project['id']}/renders").json())
+
+    assert (tmp_path / "mes clips" / "clip.mp4").is_file()
+    assert (tmp_path / "mes shorts" / "clip - vertical.mp4").is_file()
+    assert render_job["result"]["path"] == str(tmp_path / "mes shorts" / "clip - vertical.mp4")
+
+
+def test_relative_folders_are_refused(client):
+    response = client.put("/api/preferences", json={"sources_dir": "clips", "exports_dir": "shorts"})
+
+    assert response.status_code == 422
+
+
+def test_import_from_a_clip_link_creates_a_project(client):
+    job = client.post(
+        "/api/projects/import-url", json={"url": "https://www.twitch.tv/papy_grant/clip/Exemple"}
+    ).json()
+
+    project_id = wait_for_job(client, job)["result"]["project_id"]
+
+    assert client.get(f"/api/projects/{project_id}").json()["name"] == "Clip téléchargé"
+
+
+def test_unknown_project_returns_404(client):
+    assert client.get("/api/projects/inconnu").status_code == 404

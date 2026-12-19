@@ -1,0 +1,169 @@
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import { projectsApi } from '@/api/projectsApi'
+import { changeSceneLayout, findSceneIndexAt, removeScene, splitSceneAt } from '@/domain/timeline'
+import type {
+  BrandingStyle,
+  NormalizedRect,
+  Project,
+  ProjectEdit,
+  Scene,
+  SceneLayout,
+  SubtitleCue,
+  SubtitleStyle,
+} from '@/domain/types'
+import { useLayoutStore } from './layoutStore'
+
+const AUTOSAVE_DELAY_MS = 600
+
+type EditableField = keyof ProjectEdit
+
+/**
+ * The project being edited. Every change goes through an action, is applied locally at once
+ * (the interface stays instant), then only the changed fields are saved after a short pause.
+ */
+export const useEditorStore = defineStore('editor', () => {
+  const project = ref<Project | null>(null)
+  const saveState = ref<'saved' | 'pending' | 'saving' | 'error'>('saved')
+  const saveError = ref<string | null>(null)
+  const dirtyFields = new Set<EditableField>()
+  let autosaveTimer: ReturnType<typeof setTimeout> | undefined
+
+  const layoutStore = useLayoutStore()
+  const verticalLayout = computed(() => (project.value ? layoutStore.layoutById(project.value.layout_id) : undefined))
+  const sourceAspectRatio = computed(() =>
+    project.value ? project.value.source.width / project.value.source.height : 16 / 9,
+  )
+
+  async function load(projectId: string): Promise<void> {
+    await layoutStore.ensureLoaded()
+    project.value = await projectsApi.get(projectId)
+    dirtyFields.clear()
+    saveState.value = 'saved'
+  }
+
+  /** Reload after a background job changed the project on the server. */
+  async function reload(): Promise<void> {
+    if (!project.value) return
+    await flushSave()
+    project.value = await projectsApi.get(project.value.id)
+  }
+
+  function sceneAt(timeSeconds: number): Scene | undefined {
+    if (!project.value) return undefined
+    return project.value.scenes[findSceneIndexAt(project.value.scenes, timeSeconds)]
+  }
+
+  // --- scenes -------------------------------------------------------------------
+
+  function updateSceneCrop(sceneId: string, cropKind: 'cam_crop' | 'game_crop', crop: NormalizedRect): void {
+    replaceScene(sceneId, (scene) => ({ ...scene, [cropKind]: crop }))
+  }
+
+  function setSceneLayout(sceneId: string, layout: SceneLayout): void {
+    const current = project.value
+    const vertical = verticalLayout.value
+    if (!current || !vertical) return
+    replaceScene(sceneId, (scene) => changeSceneLayout(scene, layout, current.source, vertical))
+  }
+
+  function splitAt(timeSeconds: number): void {
+    if (!project.value) return
+    setScenes(splitSceneAt(project.value.scenes, timeSeconds, () => crypto.randomUUID().replaceAll('-', '').slice(0, 12)))
+  }
+
+  function deleteScene(sceneId: string): void {
+    if (!project.value) return
+    setScenes(removeScene(project.value.scenes, sceneId))
+  }
+
+  function replaceScene(sceneId: string, transform: (scene: Scene) => Scene): void {
+    if (!project.value) return
+    setScenes(project.value.scenes.map((scene) => (scene.id === sceneId ? transform(scene) : scene)))
+  }
+
+  function setScenes(scenes: Scene[]): void {
+    if (!project.value) return
+    project.value.scenes = scenes
+    markDirty('scenes')
+  }
+
+  // --- subtitles and branding ------------------------------------------------------
+
+  function setSubtitles(subtitles: SubtitleCue[]): void {
+    if (!project.value) return
+    project.value.subtitles = [...subtitles].sort((first, second) => first.start_seconds - second.start_seconds)
+    markDirty('subtitles')
+  }
+
+  function updateSubtitleStyle(changes: Partial<SubtitleStyle>): void {
+    if (!project.value) return
+    project.value.subtitle_style = { ...project.value.subtitle_style, ...changes }
+    markDirty('subtitle_style')
+  }
+
+  function updateBranding(changes: Partial<BrandingStyle>): void {
+    if (!project.value) return
+    project.value.branding = { ...project.value.branding, ...changes }
+    markDirty('branding')
+  }
+
+  function rename(name: string): void {
+    if (!project.value) return
+    project.value.name = name
+    markDirty('name')
+  }
+
+  // --- autosave -----------------------------------------------------------------------
+
+  function markDirty(field: EditableField): void {
+    dirtyFields.add(field)
+    saveState.value = 'pending'
+    clearTimeout(autosaveTimer)
+    autosaveTimer = setTimeout(() => void flushSave(), AUTOSAVE_DELAY_MS)
+  }
+
+  async function flushSave(): Promise<void> {
+    clearTimeout(autosaveTimer)
+    if (!project.value || dirtyFields.size === 0) return
+    const edit: ProjectEdit = {}
+    for (const field of dirtyFields) {
+      Object.assign(edit, { [field]: project.value[field] })
+    }
+    dirtyFields.clear()
+    saveState.value = 'saving'
+    try {
+      const saved = await projectsApi.update(project.value.id, edit)
+      // The server may normalize the timeline (sorting, closing gaps): take its version,
+      // unless the user changed scenes again during the request.
+      if (project.value && !dirtyFields.has('scenes')) project.value.scenes = saved.scenes
+      if (project.value) project.value.updated_at = saved.updated_at
+      saveState.value = dirtyFields.size ? 'pending' : 'saved'
+      saveError.value = null
+    } catch (error) {
+      for (const field of Object.keys(edit) as EditableField[]) dirtyFields.add(field)
+      saveState.value = 'error'
+      saveError.value = error instanceof Error ? error.message : String(error)
+    }
+  }
+
+  return {
+    project,
+    saveState,
+    saveError,
+    verticalLayout,
+    sourceAspectRatio,
+    load,
+    reload,
+    sceneAt,
+    updateSceneCrop,
+    setSceneLayout,
+    splitAt,
+    deleteScene,
+    setSubtitles,
+    updateSubtitleStyle,
+    updateBranding,
+    rename,
+    flushSave,
+  }
+})

@@ -1,0 +1,73 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import Button from 'primevue/button'
+import SelectButton from 'primevue/selectbutton'
+import Message from 'primevue/message'
+import { formatTime } from '@/domain/formatTime'
+import type { SceneLayout } from '@/domain/types'
+import { useEditorStore } from '@/stores/editorStore'
+import { usePlayerStore } from '@/stores/playerStore'
+
+const editor = useEditorStore()
+const player = usePlayerStore()
+
+const LAYOUT_OPTIONS: { label: string; value: SceneLayout }[] = [
+  { label: 'Cam + jeu', value: 'split' },
+  { label: 'Plein cadre', value: 'single' },
+]
+
+const scene = computed(() => editor.sceneAt(player.currentTime))
+const sceneNumber = computed(() => (editor.project && scene.value ? editor.project.scenes.indexOf(scene.value) + 1 : 0))
+</script>
+
+<template>
+  <div v-if="scene && editor.project">
+    <h3>Scène {{ sceneNumber }} / {{ editor.project.scenes.length }}</h3>
+    <p class="muted">{{ formatTime(scene.start_seconds) }} → {{ formatTime(scene.end_seconds) }}</p>
+
+    <div class="field">
+      <label>Mise en page de la scène</label>
+      <SelectButton
+        :model-value="scene.layout"
+        :options="LAYOUT_OPTIONS"
+        option-label="label"
+        option-value="value"
+        :allow-empty="false"
+        @update:model-value="editor.setSceneLayout(scene.id, $event)"
+      />
+    </div>
+
+    <Message severity="secondary" size="small" class="hint">
+      Déplace les cadres sur la vidéo source (poignée ronde pour redimensionner). Quand la cam change de place,
+      mets la vidéo à cet instant et clique « Couper la scène ici ».
+    </Message>
+
+    <div class="actions">
+      <Button label="Couper ici" icon="pi pi-th-large" severity="secondary" @click="editor.splitAt(player.currentTime)" />
+      <Button
+        label="Supprimer la scène"
+        icon="pi pi-trash"
+        severity="danger"
+        outlined
+        :disabled="editor.project.scenes.length <= 1"
+        @click="editor.deleteScene(scene.id)"
+      />
+    </div>
+  </div>
+</template>
+
+<style scoped>
+h3 {
+  margin: 0 0 0.2rem;
+}
+
+.hint {
+  margin-bottom: 1rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+</style>

@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Données locales de l'outil (projets, modèles téléchargés)
+workspace/
+backend/models/
+backend/.env
+
+# Front
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+
+# Divers
+.DS_Store
+Thumbs.db
