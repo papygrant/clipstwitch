@@ -6,11 +6,13 @@ from .analysis.face_detection import create_face_detector
 from .analysis.scene_analyzer import SceneAnalyzer
 from .jobs.job_manager import JobManager
 from .media.clip_downloader import YtDlpClipDownloader
-from .rendering.banner_renderer import BannerRenderer
+from .rendering.intro_text_renderer import IntroTextRenderer
+from .rendering.overlay_composer import OverlayComposer
 from .rendering.render_pipeline import VerticalVideoRenderer
 from .services.preferences_service import PreferencesService
 from .services.project_service import ProjectService
 from .settings import Settings
+from .storage.frame_library import FrameLibrary
 from .storage.preferences_repository import PreferencesRepository
 from .storage.project_repository import ProjectRepository
 from .transcription.faster_whisper_transcriber import FasterWhisperTranscriber
@@ -22,15 +24,20 @@ class Container:
     jobs: JobManager
     preferences: PreferencesService
     projects: ProjectService
-    banner_renderer: BannerRenderer
+    frames: FrameLibrary
+    overlay_composer: OverlayComposer
+    intro_text_renderer: IntroTextRenderer
 
 
 def build_container(settings: Settings) -> Container:
     jobs = JobManager()
     repository = ProjectRepository(settings.projects_dir)
     preferences = PreferencesService(PreferencesRepository(settings.preferences_file))
+    frames = FrameLibrary(settings.builtin_frames_dir, settings.user_frames_dir)
+    overlay_composer = OverlayComposer(settings.fonts_dir, frames)
     renderer = VerticalVideoRenderer(
         fonts_dir=settings.fonts_dir,
+        overlay_composer=overlay_composer,
         ffmpeg_binary=settings.ffmpeg_binary,
         video_encoder=settings.video_encoder,
     )
@@ -55,5 +62,7 @@ def build_container(settings: Settings) -> Container:
         jobs=jobs,
         preferences=preferences,
         projects=projects,
-        banner_renderer=BannerRenderer(settings.fonts_dir),
+        frames=frames,
+        overlay_composer=overlay_composer,
+        intro_text_renderer=IntroTextRenderer(settings.fonts_dir),
     )

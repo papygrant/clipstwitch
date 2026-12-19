@@ -1,7 +1,7 @@
-from clipstwitch.domain.geometry import NormalizedRect
+from clipstwitch.domain.geometry import NormalizedRect, fit_aspect_ratio
 from clipstwitch.domain.layout import CLASSIC_LAYOUT
 from clipstwitch.domain.project import Scene, SceneLayout, SourceVideo
-from clipstwitch.rendering.filter_graph import OverlayInputs, build_filter_graph
+from clipstwitch.rendering.filter_graph import OverlayImage, OverlayInputs, build_filter_graph
 
 SOURCE = SourceVideo(
     filename="clip.mp4", duration_seconds=10, width=1920, height=1080, frame_rate=30, has_audio=True
@@ -20,14 +20,18 @@ def test_each_scene_is_trimmed_composed_then_concatenated_under_banner_and_subti
         ),
         Scene(start_seconds=4, end_seconds=10, layout=SceneLayout.SINGLE, game_crop=FULL),
     ]
-    overlays = OverlayInputs(banner_label="1:v", subtitles_filename="subtitles.ass", fonts_dirname="fonts")
+    overlays = OverlayInputs(
+        images=[OverlayImage("overlay.png")], subtitles_filename="subtitles.ass", fonts_dirname="fonts"
+    )
 
     graph = build_filter_graph(scenes, SOURCE, CLASSIC_LAYOUT, overlays)
 
     assert "trim=start=0.000:end=4.000" in graph
     assert "trim=start=4.000:end=10.000" in graph
-    assert "crop=480:270:0:756" in graph  # the cam, in source pixels
+    cam_crop = fit_aspect_ratio(scenes[0].cam_crop, CLASSIC_LAYOUT.cam_slot.aspect_ratio, SOURCE.aspect_ratio)
+    cam_pixels = cam_crop.to_pixels(SOURCE.width, SOURCE.height)
+    assert f"crop={cam_pixels.width}:{cam_pixels.height}:{cam_pixels.x}:{cam_pixels.y}" in graph
     assert f"scale={CLASSIC_LAYOUT.cam_slot.width}:{CLASSIC_LAYOUT.cam_slot.height}" in graph
     assert "[scene0][scene1]concat=n=2" in graph
-    assert f"overlay=0:{CLASSIC_LAYOUT.banner_slot.y}" in graph
+    assert "[composed][1:v]overlay=0:0:shortest=1[dressed0]" in graph
     assert "ass=subtitles.ass:fontsdir=fonts" in graph

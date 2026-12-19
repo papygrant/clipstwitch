@@ -4,6 +4,8 @@ import { projectsApi } from '@/api/projectsApi'
 import { changeSceneLayout, findSceneIndexAt, removeScene, splitSceneAt } from '@/domain/timeline'
 import type {
   BrandingStyle,
+  FrameStyle,
+  IntroText,
   NormalizedRect,
   Project,
   ProjectEdit,
@@ -108,6 +110,18 @@ export const useEditorStore = defineStore('editor', () => {
     markDirty('branding')
   }
 
+  function updateFrame(changes: Partial<FrameStyle>): void {
+    if (!project.value) return
+    project.value.frame = { ...project.value.frame, ...changes }
+    markDirty('frame')
+  }
+
+  function updateIntroText(changes: Partial<IntroText>): void {
+    if (!project.value) return
+    project.value.intro_text = { ...project.value.intro_text, ...changes }
+    markDirty('intro_text')
+  }
+
   function rename(name: string): void {
     if (!project.value) return
     project.value.name = name
@@ -123,21 +137,32 @@ export const useEditorStore = defineStore('editor', () => {
     autosaveTimer = setTimeout(() => void flushSave(), AUTOSAVE_DELAY_MS)
   }
 
+  let inFlightSave: Promise<void> | null = null
+
+  /** Save pending changes now. Resolves once everything changed so far is on the server. */
   async function flushSave(): Promise<void> {
     clearTimeout(autosaveTimer)
+    // Callers rely on the server being up to date when this resolves (e.g. to reload a preview),
+    // so wait for a save already running before deciding whether another one is needed.
+    while (inFlightSave) await inFlightSave
     if (!project.value || dirtyFields.size === 0) return
+    inFlightSave = saveDirtyFields(project.value).finally(() => (inFlightSave = null))
+    await inFlightSave
+  }
+
+  async function saveDirtyFields(current: Project): Promise<void> {
     const edit: ProjectEdit = {}
     for (const field of dirtyFields) {
-      Object.assign(edit, { [field]: project.value[field] })
+      Object.assign(edit, { [field]: current[field] })
     }
     dirtyFields.clear()
     saveState.value = 'saving'
     try {
-      const saved = await projectsApi.update(project.value.id, edit)
+      const saved = await projectsApi.update(current.id, edit)
       // The server may normalize the timeline (sorting, closing gaps): take its version,
       // unless the user changed scenes again during the request.
-      if (project.value && !dirtyFields.has('scenes')) project.value.scenes = saved.scenes
-      if (project.value) project.value.updated_at = saved.updated_at
+      if (!dirtyFields.has('scenes')) current.scenes = saved.scenes
+      current.updated_at = saved.updated_at
       saveState.value = dirtyFields.size ? 'pending' : 'saved'
       saveError.value = null
     } catch (error) {
@@ -163,6 +188,8 @@ export const useEditorStore = defineStore('editor', () => {
     setSubtitles,
     updateSubtitleStyle,
     updateBranding,
+    updateFrame,
+    updateIntroText,
     rename,
     flushSave,
   }

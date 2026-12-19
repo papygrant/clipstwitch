@@ -13,7 +13,7 @@ const layouts = useLayoutStore()
 
 const canvas = ref<HTMLCanvasElement | null>(null)
 const visibleSafeZone = ref<string | null>('tiktok')
-const BANNER_REFRESH_DELAY_MS = 800
+const OVERLAY_REFRESH_DELAY_MS = 800
 
 const layout = computed(() => editor.verticalLayout)
 const safeZone = computed(() => layouts.safeZones.find((zone) => zone.platform === visibleSafeZone.value))
@@ -22,18 +22,35 @@ const safeZoneOptions = computed(() => [
   ...layouts.safeZones.map((zone) => ({ label: zone.label, value: zone.platform })),
 ])
 
-// The banner is drawn by the backend (same image as in the export) and reloaded after each change.
-const banner = new Image()
-let bannerTimer: ReturnType<typeof setTimeout> | undefined
+// The banner and frame are drawn by the backend (same image as in the export),
+// and reloaded after each change.
+const overlay = new Image()
+let overlayTimer: ReturnType<typeof setTimeout> | undefined
 watch(
-  () => editor.project?.branding,
+  () => [editor.project?.branding, editor.project?.frame],
   () => {
-    clearTimeout(bannerTimer)
-    bannerTimer = setTimeout(async () => {
+    clearTimeout(overlayTimer)
+    overlayTimer = setTimeout(async () => {
       if (!editor.project) return
       await editor.flushSave()
-      banner.src = projectsApi.bannerUrl(editor.project.id, editor.project.updated_at)
-    }, BANNER_REFRESH_DELAY_MS)
+      overlay.src = projectsApi.overlayUrl(editor.project.id, editor.project.updated_at)
+    }, OVERLAY_REFRESH_DELAY_MS)
+  },
+  { immediate: true, deep: true },
+)
+
+// The intro text image is drawn by the backend too.
+const introImage = new Image()
+let introTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  () => editor.project?.intro_text,
+  () => {
+    clearTimeout(introTimer)
+    introTimer = setTimeout(async () => {
+      if (!editor.project) return
+      await editor.flushSave()
+      introImage.src = projectsApi.introTextUrl(editor.project.id, editor.project.updated_at)
+    }, OVERLAY_REFRESH_DELAY_MS)
   },
   { immediate: true, deep: true },
 )
@@ -49,7 +66,10 @@ function drawLoop(): void {
       video: player.videoElement,
       scene: editor.sceneAt(time),
       layout: layout.value,
-      banner: project.branding.enabled ? banner : null,
+      overlay,
+      introImage,
+      introText: project.intro_text,
+      timeSeconds: time,
       activeCue: project.subtitles.find((cue) => time >= cue.start_seconds && time < cue.end_seconds),
       subtitleStyle: project.subtitle_style,
     })
@@ -72,7 +92,8 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   cancelAnimationFrame(animationFrame)
-  clearTimeout(bannerTimer)
+  clearTimeout(overlayTimer)
+  clearTimeout(introTimer)
 })
 </script>
 

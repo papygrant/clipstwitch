@@ -22,6 +22,8 @@ import VerticalPreview from '@/components/editor/VerticalPreview.vue'
 import ScenePanel from '@/components/editor/ScenePanel.vue'
 import SubtitlePanel from '@/components/editor/SubtitlePanel.vue'
 import BrandingPanel from '@/components/editor/BrandingPanel.vue'
+import FramePanel from '@/components/editor/FramePanel.vue'
+import IntroTextPanel from '@/components/editor/IntroTextPanel.vue'
 import ExportPanel from '@/components/editor/ExportPanel.vue'
 
 const props = defineProps<{ projectId: string }>()
@@ -117,17 +119,24 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="settings-column panel">
-        <Tabs value="scene">
+        <Tabs value="scene" scrollable>
           <TabList>
             <Tab value="scene">Scène</Tab>
             <Tab value="subtitles">Sous-titres</Tab>
-            <Tab value="branding">Chaîne</Tab>
+            <Tab value="intro">Intro</Tab>
+            <Tab value="branding">Habillage</Tab>
             <Tab value="export">Export</Tab>
           </TabList>
           <TabPanels>
             <TabPanel value="scene"><ScenePanel /></TabPanel>
             <TabPanel value="subtitles"><SubtitlePanel /></TabPanel>
-            <TabPanel value="branding"><BrandingPanel /></TabPanel>
+            <TabPanel value="intro"><IntroTextPanel /></TabPanel>
+            <TabPanel value="branding">
+              <h3 class="section-title">Bandeau de la chaîne</h3>
+              <BrandingPanel />
+              <h3 class="section-title">Cadre</h3>
+              <FramePanel />
+            </TabPanel>
             <TabPanel value="export"><ExportPanel /></TabPanel>
           </TabPanels>
         </Tabs>
@@ -169,6 +178,14 @@ onBeforeUnmount(() => {
   padding: 0.25rem;
   max-height: calc(100vh - 150px);
   overflow-y: auto;
+}
+
+.section-title {
+  margin: 0.5rem 0 0.9rem;
+}
+
+.section-title:not(:first-child) {
+  margin-top: 1.5rem;
 }
 
 .shortcuts {

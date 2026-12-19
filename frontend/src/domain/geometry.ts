@@ -43,17 +43,48 @@ export function moveRect(rect: NormalizedRect, deltaX: number, deltaY: number): 
   }
 }
 
-/** Resize from the top-left corner, keeping the pixel aspect ratio and staying inside the frame. */
-export function resizeRect(
+export type Corner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+
+export const CORNERS: Corner[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right']
+
+const MINIMUM_CROP_WIDTH = 0.05
+
+/**
+ * Resize by dragging one corner: the opposite corner stays in place, the pixel aspect ratio is
+ * kept, and the rectangle never leaves the frame. Deltas are in fractions of the frame size.
+ */
+export function resizeFromCorner(
   rect: NormalizedRect,
-  newWidth: number,
+  corner: Corner,
+  deltaX: number,
+  deltaY: number,
   targetAspectRatio: number,
   sourceAspectRatio: number,
 ): NormalizedRect {
-  const minimumWidth = 0.05
-  const maximumWidthFromHeight = ((1 - rect.y) * targetAspectRatio) / sourceAspectRatio
-  const width = clamp(newWidth, minimumWidth, Math.min(1 - rect.x, maximumWidthFromHeight))
-  return { ...rect, width, height: (width * sourceAspectRatio) / targetAspectRatio }
+  const growsRight = corner.endsWith('right')
+  const growsDown = corner.startsWith('bottom')
+  const anchorX = growsRight ? rect.x : rect.x + rect.width
+  const anchorY = growsDown ? rect.y : rect.y + rect.height
+  const heightToWidth = targetAspectRatio / sourceAspectRatio
+
+  // Follow whichever direction the pointer moved the most.
+  const widthFromHorizontalMove = rect.width + (growsRight ? deltaX : -deltaX)
+  const widthFromVerticalMove = (rect.height + (growsDown ? deltaY : -deltaY)) * heightToWidth
+  const requestedWidth =
+    Math.abs(widthFromHorizontalMove - rect.width) >= Math.abs(widthFromVerticalMove - rect.width)
+      ? widthFromHorizontalMove
+      : widthFromVerticalMove
+
+  const roomX = growsRight ? 1 - anchorX : anchorX
+  const roomY = growsDown ? 1 - anchorY : anchorY
+  const width = clamp(requestedWidth, MINIMUM_CROP_WIDTH, Math.min(roomX, roomY * heightToWidth))
+  const height = width / heightToWidth
+  return {
+    x: growsRight ? anchorX : anchorX - width,
+    y: growsDown ? anchorY : anchorY - height,
+    width,
+    height,
+  }
 }
 
 export function clamp(value: number, minimum: number, maximum: number): number {

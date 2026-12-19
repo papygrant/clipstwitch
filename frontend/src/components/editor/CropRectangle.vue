@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { moveRect, resizeRect } from '@/domain/geometry'
+import { CORNERS, type Corner, moveRect, resizeFromCorner } from '@/domain/geometry'
 import type { NormalizedRect } from '@/domain/types'
 import { usePointerDrag } from '@/composables/usePointerDrag'
 
@@ -22,10 +22,13 @@ function startMove(event: PointerEvent): void {
   drag.start(event, ({ deltaX, deltaY }) => emit('update:rect', moveRect(initial, deltaX, deltaY)))
 }
 
-function startResize(event: PointerEvent): void {
+function startResize(event: PointerEvent, corner: Corner): void {
   const initial = { ...props.rect }
-  drag.start(event, ({ deltaX }) =>
-    emit('update:rect', resizeRect(initial, initial.width + deltaX, props.targetAspectRatio, props.sourceAspectRatio)),
+  drag.start(event, ({ deltaX, deltaY }) =>
+    emit(
+      'update:rect',
+      resizeFromCorner(initial, corner, deltaX, deltaY, props.targetAspectRatio, props.sourceAspectRatio),
+    ),
   )
 }
 </script>
@@ -43,7 +46,14 @@ function startResize(event: PointerEvent): void {
     @pointerdown="startMove"
   >
     <span class="crop-label">{{ label }}</span>
-    <span class="resize-handle" title="Redimensionner" @pointerdown="startResize" />
+    <span
+      v-for="corner in CORNERS"
+      :key="corner"
+      class="resize-handle"
+      :class="corner"
+      title="Redimensionner"
+      @pointerdown="startResize($event, corner)"
+    />
   </div>
 </template>
 
@@ -59,7 +69,8 @@ function startResize(event: PointerEvent): void {
 .crop-label {
   position: absolute;
   top: 0;
-  left: 0;
+  left: 50%;
+  transform: translateX(-50%);
   padding: 0.1rem 0.45rem;
   background: var(--crop-color);
   color: #fff;
@@ -70,13 +81,34 @@ function startResize(event: PointerEvent): void {
 
 .resize-handle {
   position: absolute;
-  right: -8px;
-  bottom: -8px;
   width: 16px;
   height: 16px;
   border-radius: 50%;
   background: var(--crop-color);
   border: 2px solid #fff;
+}
+
+.resize-handle.top-left {
+  left: -9px;
+  top: -9px;
+  cursor: nwse-resize;
+}
+
+.resize-handle.top-right {
+  right: -9px;
+  top: -9px;
+  cursor: nesw-resize;
+}
+
+.resize-handle.bottom-left {
+  left: -9px;
+  bottom: -9px;
+  cursor: nesw-resize;
+}
+
+.resize-handle.bottom-right {
+  right: -9px;
+  bottom: -9px;
   cursor: nwse-resize;
 }
 </style>

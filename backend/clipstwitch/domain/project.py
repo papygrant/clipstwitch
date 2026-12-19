@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field, model_validator
 
+from .frames import DEFAULT_FRAME_ID
 from .geometry import NormalizedRect
 from .layout import DEFAULT_LAYOUT_ID
 
@@ -84,14 +85,38 @@ class SubtitleStyle(BaseModel):
 
 
 class BrandingStyle(BaseModel):
-    """The channel banner between the cam and the game."""
+    """The channel band between the cam and the game: [Twitch logo] channel_name."""
 
     enabled: bool = True
     channel_name: str = "papy_grant"
     show_twitch_logo: bool = True
+    font_family: str = "Inter Black"
     background_color: str = TWITCH_PURPLE
     text_color: str = TWITCH_WHITE
-    font_family: str = "Inter ExtraBold"
+    # Colour of the thin lines above and below the band.
+    border_color: str = TWITCH_BLACK
+
+
+class IntroText(BaseModel):
+    """A title shown at the start of the video, which fades out after a few seconds."""
+
+    enabled: bool = False
+    text: str = "Regarde ça !"
+    duration_seconds: float = Field(default=3.0, ge=0.5, le=15)
+    fade_out_seconds: float = Field(default=0.4, ge=0, le=2)
+    # Center of the text box, in fractions (0..1) of the vertical video's width and height.
+    center_x: float = Field(default=0.5, ge=0, le=1)
+    center_y: float = Field(default=0.62, ge=0, le=1)
+    font_family: str = "Inter Black"
+    font_size: int = Field(default=84, ge=20, le=240)
+    text_color: str = TWITCH_WHITE
+    show_background: bool = True
+    background_color: str = TWITCH_PURPLE
+    background_opacity: float = Field(default=0.9, ge=0, le=1)
+
+    @property
+    def is_visible(self) -> bool:
+        return self.enabled and bool(self.text.strip())
 
 
 class ExportedVideo(BaseModel):
@@ -101,9 +126,12 @@ class ExportedVideo(BaseModel):
     path: Path
     created_at: datetime = Field(default_factory=utc_now)
 
-    @property
-    def filename(self) -> str:
-        return self.path.name
+
+class FrameStyle(BaseModel):
+    """The decorative frame around the whole video (see domain/frames.py)."""
+
+    enabled: bool = True
+    frame_id: str = DEFAULT_FRAME_ID
 
 
 class Project(BaseModel):
@@ -120,6 +148,8 @@ class Project(BaseModel):
     subtitles: list[SubtitleCue] = Field(default_factory=list)
     subtitle_style: SubtitleStyle = Field(default_factory=SubtitleStyle)
     branding: BrandingStyle = Field(default_factory=BrandingStyle)
+    frame: FrameStyle = Field(default_factory=FrameStyle)
+    intro_text: IntroText = Field(default_factory=IntroText)
 
 
 class ProjectEdit(BaseModel):
@@ -131,6 +161,8 @@ class ProjectEdit(BaseModel):
     subtitles: list[SubtitleCue] | None = None
     subtitle_style: SubtitleStyle | None = None
     branding: BrandingStyle | None = None
+    frame: FrameStyle | None = None
+    intro_text: IntroText | None = None
 
     def apply_to(self, project: Project) -> Project:
         changed_fields = {

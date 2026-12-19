@@ -58,9 +58,40 @@ export interface BrandingStyle {
   enabled: boolean
   channel_name: string
   show_twitch_logo: boolean
+  font_family: string
   background_color: string
   text_color: string
+  border_color: string
+}
+
+export interface FrameStyle {
+  enabled: boolean
+  frame_id: string
+}
+
+/** A title shown at the start of the video, faded out after a few seconds. */
+export interface IntroText {
+  enabled: boolean
+  text: string
+  duration_seconds: number
+  fade_out_seconds: number
+  /** Center of the text box, in fractions (0..1) of the vertical video. */
+  center_x: number
+  center_y: number
   font_family: string
+  font_size: number
+  text_color: string
+  show_background: boolean
+  background_color: string
+  background_opacity: number
+}
+
+export interface FramePreset {
+  id: string
+  label: string
+  filename: string
+  /** Built-in frames cannot be deleted. */
+  builtin: boolean
 }
 
 export interface ExportedVideo {
@@ -84,10 +115,15 @@ export interface Project {
   subtitles: SubtitleCue[]
   subtitle_style: SubtitleStyle
   branding: BrandingStyle
+  frame: FrameStyle
+  intro_text: IntroText
 }
 
 export type ProjectEdit = Partial<
-  Pick<Project, 'name' | 'layout_id' | 'scenes' | 'subtitles' | 'subtitle_style' | 'branding'>
+  Pick<
+    Project,
+    'name' | 'layout_id' | 'scenes' | 'subtitles' | 'subtitle_style' | 'branding' | 'frame' | 'intro_text'
+  >
 >
 
 export interface VerticalLayout {

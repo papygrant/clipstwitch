@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FULL_FRAME, fitAspectRatio, moveRect, resizeRect } from '../geometry'
+import { CORNERS, FULL_FRAME, fitAspectRatio, moveRect, resizeFromCorner } from '../geometry'
 
 const SOURCE_16_9 = 16 / 9
 
@@ -21,12 +21,29 @@ describe('moveRect', () => {
   })
 })
 
-describe('resizeRect', () => {
-  it('keeps the aspect ratio and never leaves the frame', () => {
-    const resized = resizeRect({ x: 0.5, y: 0.5, width: 0.2, height: 0.2 }, 0.9, SOURCE_16_9, SOURCE_16_9)
+describe('resizeFromCorner', () => {
+  const rect = { x: 0.4, y: 0.4, width: 0.2, height: 0.2 }
 
-    expect(resized.x + resized.width).toBeLessThanOrEqual(1)
+  it('keeps the opposite corner in place', () => {
+    const resized = resizeFromCorner(rect, 'top-left', -0.1, 0, SOURCE_16_9, SOURCE_16_9)
+
+    expect(resized.x + resized.width).toBeCloseTo(0.6)
+    expect(resized.y + resized.height).toBeCloseTo(0.6)
+    expect(resized.width).toBeCloseTo(0.3)
+  })
+
+  it('keeps the aspect ratio and never leaves the frame', () => {
+    const resized = resizeFromCorner(rect, 'bottom-right', 0.9, 0.9, SOURCE_16_9, SOURCE_16_9)
+
+    expect(resized.x + resized.width).toBeLessThanOrEqual(1 + 1e-9)
     expect(resized.y + resized.height).toBeLessThanOrEqual(1 + 1e-9)
     expect(resized.width / resized.height).toBeCloseTo(1)
+  })
+
+  it('works from every corner', () => {
+    for (const corner of CORNERS) {
+      const grown = resizeFromCorner(rect, corner, 0.05, 0.05, SOURCE_16_9, SOURCE_16_9)
+      expect(grown.width).not.toBeCloseTo(rect.width)
+    }
   })
 })
