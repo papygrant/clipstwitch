@@ -1,4 +1,4 @@
-"""Effects on the whole picture, banner and subtitles included: flash, fade (dip) and zap.
+"""Effects on the whole picture, banner included: flash, fade (dip) and zap.
 
 Each one mixes the picture with something else (a colour, TV static) with a weight that changes
 over the effect. ``T`` is the time since the start of the effect. The preview uses the same

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MediaAsset, SoundEffect } from '@/domain/types'
 import SliderField from '../fields/SliderField.vue'
-import MediaPicker from './MediaPicker.vue'
+import MediaPicker from '../fields/MediaPicker.vue'
 
 const props = defineProps<{ effect: SoundEffect }>()
 const emit = defineEmits<{ change: [changes: Partial<SoundEffect>] }>()

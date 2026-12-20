@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { useRoute } from 'vue-router'
 import Toast from 'primevue/toast'
 import ConfirmDialog from 'primevue/confirmdialog'
+
+const route = useRoute()
 </script>
 
 <template>
@@ -11,7 +14,10 @@ import ConfirmDialog from 'primevue/confirmdialog'
     </RouterLink>
     <span class="muted tagline">Clips horizontaux → vidéos verticales</span>
     <span class="spacer" />
-    <RouterLink :to="{ name: 'settings' }" class="settings-link"><i class="pi pi-cog" /> Réglages</RouterLink>
+    <!-- The editor shows this link in its own action bar, next to Modèles and Export. -->
+    <RouterLink v-if="route.name !== 'editor'" :to="{ name: 'settings' }" class="settings-link">
+      <i class="pi pi-folder-open" /> Dossiers import/export
+    </RouterLink>
   </header>
   <main class="app-main">
     <RouterView />
@@ -63,6 +69,9 @@ import ConfirmDialog from 'primevue/confirmdialog'
 }
 
 .app-main {
-  padding: 1.25rem 1.5rem;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem 1.5rem;
 }
 </style>

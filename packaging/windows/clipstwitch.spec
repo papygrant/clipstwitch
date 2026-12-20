@@ -31,7 +31,7 @@ binaries = []
 hiddenimports = collect_submodules("clipstwitch") + collect_submodules("uvicorn")
 
 # Libraries that load data files or native code dynamically: take them whole.
-for package_name in ("mediapipe", "faster_whisper", "ctranslate2", "yt_dlp", "cv2"):
+for package_name in ("mediapipe", "yt_dlp", "cv2"):
     try:
         package_datas, package_binaries, package_hiddenimports = collect_all(package_name)
     except Exception as error:  # optional extra not installed: the feature falls back
@@ -41,26 +41,6 @@ for package_name in ("mediapipe", "faster_whisper", "ctranslate2", "yt_dlp", "cv
     binaries += package_binaries
     hiddenimports += package_hiddenimports
 
-
-def nvidia_runtime_libraries():
-    """CUDA libraries from the nvidia-* wheels, kept in nvidia/<package>/bin.
-
-    faster_whisper_transcriber looks for them there to run Whisper on the GPU.
-    """
-    try:
-        import nvidia
-    except ImportError:
-        return []
-    found = []
-    for namespace_root in map(Path, nvidia.__path__):
-        for library in namespace_root.glob("*/bin/*"):
-            if library.suffix.lower() == ".dll" or ".so" in library.name:
-                package_name = library.parent.parent.name
-                found.append((str(library), f"nvidia/{package_name}/bin"))
-    return found
-
-
-binaries += nvidia_runtime_libraries()
 
 analysis = Analysis(
     [str(BACKEND_DIR / "clipstwitch" / "__main__.py")],

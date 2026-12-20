@@ -4,11 +4,13 @@ import Button from 'primevue/button'
 import ProgressBar from 'primevue/progressbar'
 import Message from 'primevue/message'
 import { projectsApi } from '@/api/projectsApi'
-import { useJobRunner } from '@/composables/useJobRunner'
+import type { useJobRunner } from '@/composables/useJobRunner'
 import { useEditorStore } from '@/stores/editorStore'
 
+// The export job is owned by the editor page, so it keeps running when this panel is closed.
+const props = defineProps<{ render: ReturnType<typeof useJobRunner> }>()
 const editor = useEditorStore()
-const render = useJobRunner(() => editor.reload())
+const render = props.render
 const exports = computed(() => editor.project?.exports ?? [])
 
 async function startRender(): Promise<void> {
@@ -34,7 +36,7 @@ async function startRender(): Promise<void> {
     <Message v-if="render.failure.value" severity="error" size="small">{{ render.failure.value }}</Message>
     <p class="muted small">
       Le dossier d'enregistrement se règle dans
-      <RouterLink :to="{ name: 'settings' }">Réglages</RouterLink>.
+      <RouterLink :to="{ name: 'settings' }">Dossiers import/export</RouterLink>.
     </p>
 
     <template v-if="exports.length">

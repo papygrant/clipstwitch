@@ -37,8 +37,11 @@ body {
   font-weight: 600;
 }
 
+/* The window never scrolls: each page scrolls inside the main area if it needs to. */
 #app {
-  min-height: 100vh;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
 
 .muted {

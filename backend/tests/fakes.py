@@ -1,12 +1,11 @@
-"""Test doubles for the slow or hardware-dependent parts (face model, Whisper)."""
+"""Test doubles for the slow or hardware-dependent parts (face model, downloads)."""
 
 from pathlib import Path
 
 import numpy as np
 
 from clipstwitch.analysis.face_detection import FaceBox
-from clipstwitch.media.clip_downloader import DownloadedClip
-from clipstwitch.transcription.transcriber import ProgressCallback, TranscribedWord
+from clipstwitch.media.clip_downloader import DownloadedClip, ProgressCallback
 
 
 class BrightSquareFaceDetector:
@@ -26,15 +25,6 @@ class BrightSquareFaceDetector:
                 score=0.9,
             )
         ]
-
-
-class ScriptedTranscriber:
-    def __init__(self, words: list[TranscribedWord]):
-        self._words = words
-
-    def transcribe(self, media_path: Path, report_progress: ProgressCallback) -> list[TranscribedWord]:
-        report_progress(1.0, "ok")
-        return self._words
 
 
 class CopyingClipDownloader:

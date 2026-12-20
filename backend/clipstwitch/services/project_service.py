@@ -16,8 +16,6 @@ from ..media.file_names import safe_file_stem, unique_path
 from ..media.probe import probe_video
 from ..rendering.render_pipeline import RenderRequest, VerticalVideoRenderer
 from ..storage.project_repository import ProjectRepository
-from ..transcription.cue_builder import build_cues
-from ..transcription.transcriber import Transcriber
 from .preferences_service import PreferencesService
 
 UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024
@@ -30,7 +28,6 @@ class ProjectService:
         preferences: PreferencesService,
         jobs: JobManager,
         scene_analyzer_factory: Callable[[], SceneAnalyzer],
-        transcriber: Transcriber,
         renderer: VerticalVideoRenderer,
         clip_downloader: ClipDownloader,
         ffprobe_binary: str,
@@ -41,7 +38,6 @@ class ProjectService:
         # Built on first analysis: loading the face model is slow and not always needed.
         self._scene_analyzer_factory = scene_analyzer_factory
         self._scene_analyzer: SceneAnalyzer | None = None
-        self._transcriber = transcriber
         self._renderer = renderer
         self._clip_downloader = clip_downloader
         self._ffprobe_binary = ffprobe_binary
@@ -125,17 +121,6 @@ class ProjectService:
             return {"scene_count": len(scenes)}
 
         return self._jobs.submit(project_id, JobKind.ANALYSIS, analyze)
-
-    def start_transcription(self, project_id: str) -> Job:
-        project = self._repository.get(project_id)
-
-        def transcribe(report_progress: ProgressReporter) -> dict:
-            words = self._transcriber.transcribe(project.source_path, report_progress)
-            cues = build_cues(words)
-            self.update_project(project_id, ProjectEdit(subtitles=cues))
-            return {"cue_count": len(cues)}
-
-        return self._jobs.submit(project_id, JobKind.TRANSCRIPTION, transcribe)
 
     def start_render(self, project_id: str) -> Job:
         project = self._repository.get(project_id)

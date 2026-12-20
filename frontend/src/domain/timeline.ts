@@ -19,7 +19,14 @@ export function splitSceneAt(scenes: Scene[], timeSeconds: number, newId: () => 
     scene.end_seconds - timeSeconds < MINIMUM_SCENE_SECONDS
   if (tooCloseToEdge) return scenes
   const firstHalf: Scene = { ...scene, end_seconds: timeSeconds }
-  const secondHalf: Scene = { ...structuredClone(scene), id: newId(), start_seconds: timeSeconds }
+  const copy = structuredClone(scene)
+  const secondHalf: Scene = {
+    ...copy,
+    id: newId(),
+    start_seconds: timeSeconds,
+    // Each half has its own captures, so that they can be moved separately.
+    extra_captures: copy.extra_captures.map((capture) => ({ ...capture, id: newId() })),
+  }
   return [...scenes.slice(0, index), firstHalf, secondHalf, ...scenes.slice(index + 1)]
 }
 

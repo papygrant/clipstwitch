@@ -13,7 +13,7 @@ defineEmits<{ open: []; delete: [] }>()
       <h3>{{ project.name }}</h3>
       <p class="muted">
         {{ formatTime(project.source.duration_seconds) }} · {{ project.source.width }}×{{ project.source.height }} ·
-        {{ project.scenes.length }} scène(s) · {{ project.subtitles.length }} sous-titre(s)
+        {{ project.scenes.length }} scène(s) · {{ project.effects.length }} effet(s)
       </p>
       <p class="muted small">Créé le {{ new Date(project.created_at).toLocaleString('fr-FR') }}</p>
     </div>

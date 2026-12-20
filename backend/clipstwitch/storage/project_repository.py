@@ -2,7 +2,7 @@
 
     workspace/projects/<project id>/
         project.json
-        work/            (temporary files: subtitles, banner, ...)
+        work/            (temporary files: banner, intro, ...)
 
 The videos themselves live in the folders chosen by the user (see StoragePreferences).
 """

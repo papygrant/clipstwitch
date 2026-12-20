@@ -4,9 +4,15 @@ import { projectsApi } from '@/api/projectsApi'
 import { templatesApi } from '@/api/templatesApi'
 import { changeSceneLayout, findSceneIndexAt, removeScene, splitSceneAt } from '@/domain/timeline'
 import { sortEffects } from '@/domain/effects'
+import { newExtraCapture } from '@/domain/extraCaptures'
+import { trimBounds, type TrimBounds } from '@/domain/trim'
 import type {
+  AudioSettings,
   BrandingStyle,
+  ClipTrim,
   Effect,
+  EndScreen,
+  ExtraCapture,
   FrameStyle,
   IntroText,
   NormalizedRect,
@@ -14,9 +20,8 @@ import type {
   ProjectEdit,
   Scene,
   SceneLayout,
-  SubtitleCue,
-  SubtitleStyle,
 } from '@/domain/types'
+import { useEditHistory } from './useEditHistory'
 import { useLayoutStore } from './layoutStore'
 
 const AUTOSAVE_DELAY_MS = 600
@@ -24,6 +29,18 @@ const AUTOSAVE_DELAY_MS = 600
 export const newShortId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12)
 
 type EditableField = keyof ProjectEdit
+
+/** What undo / redo restore. The name is left out: its text field has its own undo. */
+export const UNDOABLE_FIELDS = [
+  'scenes',
+  'branding',
+  'frame',
+  'intro_text',
+  'end_screen',
+  'effects',
+  'trim',
+  'audio',
+] as const satisfies readonly EditableField[]
 
 /**
  * The project being edited. Every change goes through an action, is applied locally at once
@@ -41,19 +58,33 @@ export const useEditorStore = defineStore('editor', () => {
   const sourceAspectRatio = computed(() =>
     project.value ? project.value.source.width / project.value.source.height : 16 / 9,
   )
+  /** The exported part of the source. */
+  const trim = computed<TrimBounds>(() =>
+    project.value ? trimBounds(project.value.trim, project.value.source.duration_seconds) : { start: 0, end: 0 },
+  )
+
+  const history = useEditHistory(project, UNDOABLE_FIELDS, (restoredFields) => {
+    for (const field of restoredFields) markDirty(field)
+    if (selectedEffectId.value && !project.value?.effects.some((effect) => effect.id === selectedEffectId.value)) {
+      selectedEffectId.value = null
+    }
+  })
 
   async function load(projectId: string): Promise<void> {
     await layoutStore.ensureLoaded()
     project.value = await projectsApi.get(projectId)
     dirtyFields.clear()
     saveState.value = 'saved'
+    history.reset()
   }
 
-  /** Reload after a background job changed the project on the server. */
+  /** Reload after a background job changed the project on the server (it can be undone). */
   async function reload(): Promise<void> {
     if (!project.value) return
     await flushSave()
+    const before = history.snapshot()
     project.value = await projectsApi.get(project.value.id)
+    history.recordExternalChange(before)
   }
 
   function sceneAt(timeSeconds: number): Scene | undefined {
@@ -67,21 +98,55 @@ export const useEditorStore = defineStore('editor', () => {
     replaceScene(sceneId, (scene) => ({ ...scene, [cropKind]: crop }))
   }
 
+  // --- extra captures (one more part of the source, placed anywhere) ----------------------
+
+  function addExtraCapture(sceneId: string): string {
+    return history.asSingleStep(() => {
+      const capture = newExtraCapture(newShortId())
+      replaceScene(sceneId, (scene) => ({ ...scene, extra_captures: [...scene.extra_captures, capture] }))
+      return capture.id
+    })
+  }
+
+  function updateExtraCapture(sceneId: string, captureId: string, changes: Partial<ExtraCapture>): void {
+    replaceScene(sceneId, (scene) => ({
+      ...scene,
+      extra_captures: scene.extra_captures.map((capture) =>
+        capture.id === captureId ? { ...capture, ...changes } : capture,
+      ),
+    }))
+  }
+
+  function removeExtraCapture(sceneId: string, captureId: string): void {
+    return history.asSingleStep(() => {
+      replaceScene(sceneId, (scene) => ({
+        ...scene,
+        extra_captures: scene.extra_captures.filter((capture) => capture.id !== captureId),
+      }))
+    })
+  }
+
   function setSceneLayout(sceneId: string, layout: SceneLayout): void {
-    const current = project.value
-    const vertical = verticalLayout.value
-    if (!current || !vertical) return
-    replaceScene(sceneId, (scene) => changeSceneLayout(scene, layout, current.source, vertical))
+    return history.asSingleStep(() => {
+      const current = project.value
+      const vertical = verticalLayout.value
+      if (!current || !vertical) return
+      replaceScene(sceneId, (scene) => changeSceneLayout(scene, layout, current.source, vertical))
+    })
   }
 
   function splitAt(timeSeconds: number): void {
-    if (!project.value) return
-    setScenes(splitSceneAt(project.value.scenes, timeSeconds, newShortId))
+    return history.asSingleStep(() => {
+      if (!project.value) return
+      setScenes(splitSceneAt(project.value.scenes, timeSeconds, newShortId))
+    })
   }
 
   function deleteScene(sceneId: string): void {
-    if (!project.value) return
-    setScenes(removeScene(project.value.scenes, sceneId))
+    return history.asSingleStep(() => {
+      if (!project.value) return
+      setScenes(removeScene(project.value.scenes, sceneId))
+    })
   }
 
   function replaceScene(sceneId: string, transform: (scene: Scene) => Scene): void {
@@ -95,19 +160,7 @@ export const useEditorStore = defineStore('editor', () => {
     markDirty('scenes')
   }
 
-  // --- subtitles and branding ------------------------------------------------------
-
-  function setSubtitles(subtitles: SubtitleCue[]): void {
-    if (!project.value) return
-    project.value.subtitles = [...subtitles].sort((first, second) => first.start_seconds - second.start_seconds)
-    markDirty('subtitles')
-  }
-
-  function updateSubtitleStyle(changes: Partial<SubtitleStyle>): void {
-    if (!project.value) return
-    project.value.subtitle_style = { ...project.value.subtitle_style, ...changes }
-    markDirty('subtitle_style')
-  }
+  // --- branding, frame and intro ------------------------------------------------------
 
   function updateBranding(changes: Partial<BrandingStyle>): void {
     if (!project.value) return
@@ -127,6 +180,26 @@ export const useEditorStore = defineStore('editor', () => {
     markDirty('intro_text')
   }
 
+  function updateEndScreen(changes: Partial<EndScreen>): void {
+    if (!project.value) return
+    project.value.end_screen = { ...project.value.end_screen, ...changes }
+    markDirty('end_screen')
+  }
+
+  // --- trim and sound -------------------------------------------------------------------
+
+  function setTrim(newTrim: ClipTrim): void {
+    if (!project.value) return
+    project.value.trim = newTrim
+    markDirty('trim')
+  }
+
+  function updateAudio(changes: Partial<AudioSettings>): void {
+    if (!project.value) return
+    project.value.audio = { ...project.value.audio, ...changes }
+    markDirty('audio')
+  }
+
   // --- effects ----------------------------------------------------------------------
 
   const selectedEffectId = ref<string | null>(null)
@@ -141,9 +214,11 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function addEffects(effects: Effect[]): void {
-    if (!project.value || effects.length === 0) return
-    setEffects([...project.value.effects, ...effects])
-    selectedEffectId.value = effects[0].id
+    return history.asSingleStep(() => {
+      if (!project.value || effects.length === 0) return
+      setEffects([...project.value.effects, ...effects])
+      selectedEffectId.value = effects[0].id
+    })
   }
 
   /** Change some settings of an effect (the kind never changes). */
@@ -155,9 +230,11 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function removeEffect(effectId: string): void {
-    if (!project.value) return
-    setEffects(project.value.effects.filter((effect) => effect.id !== effectId))
-    if (selectedEffectId.value === effectId) selectedEffectId.value = null
+    return history.asSingleStep(() => {
+      if (!project.value) return
+      setEffects(project.value.effects.filter((effect) => effect.id !== effectId))
+      if (selectedEffectId.value === effectId) selectedEffectId.value = null
+    })
   }
 
   function selectEffect(effectId: string | null): void {
@@ -168,7 +245,9 @@ export const useEditorStore = defineStore('editor', () => {
   async function applyTemplate(templateId: string): Promise<void> {
     if (!project.value) return
     await flushSave()
+    const before = history.snapshot()
     project.value = await templatesApi.applyToProject(templateId, project.value.id)
+    history.recordExternalChange(before)
   }
 
   function rename(name: string): void {
@@ -180,6 +259,7 @@ export const useEditorStore = defineStore('editor', () => {
   // --- autosave -----------------------------------------------------------------------
 
   function markDirty(field: EditableField): void {
+    history.noteChange(field)
     dirtyFields.add(field)
     saveState.value = 'pending'
     clearTimeout(autosaveTimer)
@@ -228,18 +308,27 @@ export const useEditorStore = defineStore('editor', () => {
     saveError,
     verticalLayout,
     sourceAspectRatio,
+    trim,
+    canUndo: history.canUndo,
+    canRedo: history.canRedo,
+    undo: history.undo,
+    redo: history.redo,
     load,
     reload,
     sceneAt,
     updateSceneCrop,
+    addExtraCapture,
+    updateExtraCapture,
+    removeExtraCapture,
     setSceneLayout,
     splitAt,
     deleteScene,
-    setSubtitles,
-    updateSubtitleStyle,
     updateBranding,
     updateFrame,
     updateIntroText,
+    updateEndScreen,
+    setTrim,
+    updateAudio,
     applyTemplate,
     selectedEffectId,
     selectedEffect,

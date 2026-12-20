@@ -1,21 +1,27 @@
 """Builds the FFmpeg filter graph that composes the vertical video.
 
 Stages, in order:
-1. each scene is trimmed, then cropped into the layout's slots over a blurred background;
+1. each scene is trimmed, then cropped into the layout's slots (and its extra captures placed)
+   over a blurred background;
 2. the scenes are joined, then the content effects (zoom, shake, colour filters) are applied;
-3. the full-canvas images (banner and frame, intro text) and the subtitles are drawn on top;
+3. the full-canvas images (banner and frame, intro text, end screen) are drawn on top;
 4. the screen effects (flash, fade, zap), then the animated texts and stickers;
-5. the sound effects are mixed in, and slow motion / fast forward change the pace last.
+5. the music and the sound effects are mixed in, the loudness evened out, and slow motion /
+   fast forward change the pace last.
+
+Times are those of the input as FFmpeg reads it: when the clip is trimmed, the caller gives the
+trimmed scenes, effects and duration (see domain/trim.py).
 """
 
 from dataclasses import dataclass, field
 
 from ..domain.effects import Effect, output_duration, speed_segments
+from ..domain.extra_captures import EXTRA_CAPTURE_BORDER_PX, extra_capture_placement
 from ..domain.geometry import NormalizedRect, fit_aspect_ratio
 from ..domain.layout import CanvasSlot, VerticalLayout
-from ..domain.project import Scene, SceneLayout, SourceVideo
+from ..domain.project import AudioSettings, ExtraCapture, Scene, SceneLayout, SourceVideo
 from .effects.assets import PreparedEffectAssets
-from .effects.audio_effects import build_audio
+from .effects.audio_effects import AudioSources, build_audio
 from .effects.content_effects import apply_content_effects
 from .effects.context import EffectRenderContext
 from .effects.overlay_effects import apply_overlay_effects
@@ -34,9 +40,15 @@ class OverlayImage:
     """A transparent image of the canvas size, laid over the video."""
 
     filename: str
-    # Shown only during the first seconds (then faded out); ``None`` = the whole video.
-    visible_seconds: float | None = None
+    start_seconds: float = 0.0
+    # ``None``: up to the end of the video.
+    end_seconds: float | None = None
+    fade_in_seconds: float = 0.0
     fade_out_seconds: float = 0.0
+
+    @property
+    def is_timed(self) -> bool:
+        return self.start_seconds > 0 or self.end_seconds is not None
 
 
 @dataclass(frozen=True)
@@ -44,8 +56,6 @@ class OverlayInputs:
     """What is drawn over the composed scenes."""
 
     images: list[OverlayImage] = field(default_factory=list)
-    subtitles_filename: str | None = None
-    fonts_dirname: str = "fonts"
 
 
 @dataclass(frozen=True)
@@ -67,9 +77,11 @@ def build_filter_graph(
     overlays: OverlayInputs,
     effects: list[Effect] | None = None,
     effect_assets: PreparedEffectAssets | None = None,
+    audio: AudioSources | None = None,
 ) -> FilterGraph:
     effects = effects or []
     effect_assets = effect_assets or PreparedEffectAssets()
+    audio_sources = audio or AudioSources(settings=AudioSettings(normalize_loudness=False))
     graph = FilterGraphBuilder()
     context = EffectRenderContext(
         graph=graph,
@@ -87,7 +99,7 @@ def build_filter_graph(
     video = _draw_overlay_images(overlays, video, context)
     video = apply_screen_effects(effects, video, context)
     video = apply_overlay_effects(effects, effect_assets.images, video, context)
-    audio = build_audio(effects, effect_assets.sounds, source.has_audio, context)
+    audio = build_audio(effects, effect_assets.sounds, audio_sources, source.has_audio, context)
     video, audio = apply_speed_ramp(speed_segments(effects, source.duration_seconds), video, audio, context)
 
     graph.add_chain(f"[{video}]format=yuv420p[video_out]")
@@ -103,7 +115,7 @@ def build_filter_graph(
 
 
 def _draw_overlay_images(overlays: OverlayInputs, video_label: str, context: EffectRenderContext) -> str:
-    """Banner, frame and intro text (full-canvas images), then the subtitles."""
+    """Banner, frame, intro text and end screen (full-canvas images)."""
     graph = context.graph
     for image in overlays.images:
         input_index = graph.add_input(
@@ -111,24 +123,22 @@ def _draw_overlay_images(overlays: OverlayInputs, video_label: str, context: Eff
         )
         image_label = f"{input_index}:v"
         overlay_options = "0:0:shortest=1"
-        if image.visible_seconds is not None:
-            fade_start = max(image.visible_seconds - image.fade_out_seconds, 0)
-            faded = graph.new_label("image")
-            graph.add_chain(
-                f"[{image_label}]format=rgba,"
-                f"fade=t=out:st={fade_start:.3f}:d={image.fade_out_seconds:.3f}:alpha=1[{faded}]"
-            )
-            image_label = faded
-            overlay_options += f":enable='lte(t,{image.visible_seconds:.3f})'"
+        if image.is_timed:
+            end = image.end_seconds if image.end_seconds is not None else context.duration_seconds
+            fades = []
+            if image.fade_in_seconds > 0:
+                fades.append(f"fade=t=in:st={image.start_seconds:.3f}:d={image.fade_in_seconds:.3f}:alpha=1")
+            if image.fade_out_seconds > 0:
+                fade_start = max(end - image.fade_out_seconds, image.start_seconds)
+                fades.append(f"fade=t=out:st={fade_start:.3f}:d={image.fade_out_seconds:.3f}:alpha=1")
+            if fades:
+                faded = graph.new_label("image")
+                graph.add_chain(f"[{image_label}]format=rgba,{','.join(fades)}[{faded}]")
+                image_label = faded
+            overlay_options += f":enable='between(t,{image.start_seconds:.3f},{end:.3f})'"
         dressed = graph.new_label("dressed")
         graph.add_chain(f"[{video_label}][{image_label}]overlay={overlay_options}[{dressed}]")
         video_label = dressed
-    if overlays.subtitles_filename:
-        subtitled = graph.new_label("subtitled")
-        graph.add_chain(
-            f"[{video_label}]ass={overlays.subtitles_filename}:fontsdir={overlays.fonts_dirname}[{subtitled}]"
-        )
-        video_label = subtitled
     return video_label
 
 
@@ -139,31 +149,56 @@ def _scene_chain(index: int, scene: Scene, source: SourceVideo, layout: Vertical
         f"[0:v]trim=start={scene.start_seconds:.3f}:end={scene.end_seconds:.3f},"
         f"setpts=PTS-STARTPTS,fps={source.frame_rate:.3f}"
     )
-    background = f"[{label}_bg]{_background_filters(source, layout)}[{label}_bgout]"
-
+    # Each part (background, cam, game, extra captures) is cropped from its own copy of the scene.
     if scene.layout is SceneLayout.SPLIT and scene.cam_crop is not None:
-        cam = _crop_into_slot(scene.cam_crop, layout.cam_slot, source)
-        game = _crop_into_slot(scene.game_crop, layout.game_slot, source)
-        return ";".join(
-            [
-                f"{trimmed},split=3[{label}_bg][{label}_cam][{label}_game]",
-                background,
-                f"[{label}_cam]{cam}[{label}_camout]",
-                f"[{label}_game]{game}[{label}_gameout]",
-                f"[{label}_bgout][{label}_camout]{_overlay_at(layout.cam_slot)}[{label}_withcam]",
-                f"[{label}_withcam][{label}_gameout]{_overlay_at(layout.game_slot)},setsar=1[scene{index}]",
-            ]
-        )
-
-    single = _crop_into_slot(scene.game_crop, layout.single_slot, source)
-    return ";".join(
-        [
-            f"{trimmed},split=2[{label}_bg][{label}_main]",
-            background,
-            f"[{label}_main]{single}[{label}_mainout]",
-            f"[{label}_bgout][{label}_mainout]{_overlay_at(layout.single_slot)},setsar=1[scene{index}]",
+        parts = [
+            ("cam", _crop_into_slot(scene.cam_crop, layout.cam_slot, source), _overlay_at(layout.cam_slot)),
+            (
+                "game",
+                _crop_into_slot(scene.game_crop, layout.game_slot, source),
+                _overlay_at(layout.game_slot),
+            ),
         ]
+    else:
+        single = _crop_into_slot(scene.game_crop, layout.single_slot, source)
+        parts = [("main", single, _overlay_at(layout.single_slot))]
+    for capture_index, capture in enumerate(scene.extra_captures):
+        filters, position = _extra_capture_filters(capture, source, layout)
+        parts.append((f"extra{capture_index}", filters, position))
+
+    copies = "".join(f"[{label}_{name}]" for name, _, _ in parts)
+    chains = [
+        f"{trimmed},split={len(parts) + 1}[{label}_bg]{copies}",
+        f"[{label}_bg]{_background_filters(source, layout)}[{label}_with_bg]",
+    ]
+    composed = f"{label}_with_bg"
+    for name, filters, position in parts:
+        chains.append(f"[{label}_{name}]{filters}[{label}_{name}out]")
+        chains.append(f"[{composed}][{label}_{name}out]{position}[{label}_with_{name}]")
+        composed = f"{label}_with_{name}"
+    chains.append(f"[{composed}]setsar=1[scene{index}]")
+    return ";".join(chains)
+
+
+def _extra_capture_filters(
+    capture: ExtraCapture, source: SourceVideo, layout: VerticalLayout
+) -> tuple[str, str]:
+    """Crop, scale (keeping its proportions) and optional border of an extra capture, and its
+    ``overlay`` filter placing it on the canvas."""
+    placement = extra_capture_placement(capture, source, layout)
+    pixels = capture.source_crop.to_pixels(source.width, source.height)
+    filters = (
+        f"crop={pixels.width}:{pixels.height}:{pixels.x}:{pixels.y},"
+        f"scale={placement.width}:{placement.height}"
     )
+    if capture.show_border:
+        border = EXTRA_CAPTURE_BORDER_PX
+        filters += (
+            f",pad={placement.width + 2 * border}:{placement.height + 2 * border}:{border}:{border}"
+            f":color={capture.border_color.replace('#', '0x')}"
+        )
+        return filters, f"overlay={placement.x - border}:{placement.y - border}"
+    return filters, f"overlay={placement.x}:{placement.y}"
 
 
 def _overlay_at(slot: CanvasSlot) -> str:

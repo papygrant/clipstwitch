@@ -1,21 +1,19 @@
 """Exports a project as a vertical MP4: prepares the overlays, builds the graph, runs FFmpeg."""
 
 import logging
-import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..domain.effects import normalize_effects
 from ..domain.layout import get_layout
 from ..domain.project import Project
-from ..domain.scene_timeline import normalize_timeline
-from .ass_subtitles import build_ass_document
+from ..domain.trim import TrimmedTimeline, trimmed_timeline
 from .effects.assets import EffectAssetPreparer, PreparedEffectAssets
+from .effects.audio_effects import AudioSources
 from .ffmpeg_runner import FfmpegError, run_ffmpeg
 from .filter_graph import FilterGraph, OverlayImage, OverlayInputs, build_filter_graph
-from .intro_text_renderer import IntroTextRenderer
 from .overlay_composer import OverlayComposer
+from .text_card_renderer import TextCardRenderer
 from .video_encoders import FALLBACK_VIDEO_ENCODER, encoder_arguments
 
 logger = logging.getLogger(__name__)
@@ -24,8 +22,7 @@ ProgressCallback = Callable[[float, str], None]
 
 OVERLAY_FILENAME = "overlay.png"
 INTRO_TEXT_FILENAME = "intro.png"
-SUBTITLES_FILENAME = "subtitles.ass"
-FONTS_DIRNAME = "fonts"
+END_SCREEN_FILENAME = "end_screen.png"
 
 
 @dataclass(frozen=True)
@@ -52,18 +49,20 @@ class VerticalVideoRenderer:
         self._ffmpeg_binary = ffmpeg_binary
         self._video_encoder = video_encoder
         self._overlay_composer = overlay_composer
-        self._intro_text_renderer = IntroTextRenderer(fonts_dir)
+        self._text_card_renderer = TextCardRenderer(fonts_dir)
 
     def render(self, request: RenderRequest, report_progress: ProgressCallback) -> None:
         project = request.project
         if not project.scenes:
             raise ValueError("Le projet n'a aucune scène à exporter.")
         report_progress(0.01, "Préparation de l'habillage")
-        overlays = self._prepare_overlays(project, request.work_dir)
-        effects = normalize_effects(project.effects, project.source.duration_seconds)
-        effect_assets = self._effect_assets.prepare(effects, get_layout(project.layout_id), request.work_dir)
-        graph = self._filter_graph(project, overlays, effect_assets)
-        arguments = self._ffmpeg_arguments(request, graph)
+        timeline = trimmed_timeline(project)
+        overlays = self._prepare_overlays(project, timeline.duration_seconds, request.work_dir)
+        effect_assets = self._effect_assets.prepare(
+            timeline.effects, get_layout(project.layout_id), request.work_dir
+        )
+        graph = self._filter_graph(project, timeline, overlays, effect_assets)
+        arguments = self._ffmpeg_arguments(request, timeline, graph)
 
         def on_ffmpeg_progress(progress: float) -> None:
             report_progress(0.02 + 0.97 * progress, "Encodage de la vidéo")
@@ -92,7 +91,7 @@ class VerticalVideoRenderer:
             ffmpeg_binary=self._ffmpeg_binary,
         )
 
-    def _prepare_overlays(self, project: Project, work_dir: Path) -> OverlayInputs:
+    def _prepare_overlays(self, project: Project, duration_seconds: float, work_dir: Path) -> OverlayInputs:
         layout = get_layout(project.layout_id)
         images: list[OverlayImage] = []
         if not self._overlay_composer.is_empty(project.branding, project.frame):
@@ -102,39 +101,59 @@ class VerticalVideoRenderer:
 
         intro = project.intro_text
         if intro.is_visible:
-            self._intro_text_renderer.render(intro, layout).save(work_dir / INTRO_TEXT_FILENAME)
+            self._text_card_renderer.render(intro, layout).save(work_dir / INTRO_TEXT_FILENAME)
             images.append(
                 OverlayImage(
                     INTRO_TEXT_FILENAME,
-                    visible_seconds=min(intro.duration_seconds, project.source.duration_seconds),
+                    end_seconds=min(intro.duration_seconds, duration_seconds),
                     fade_out_seconds=intro.fade_out_seconds,
                 )
             )
 
-        subtitles_filename = None
-        if project.subtitle_style.enabled and project.subtitles:
-            document = build_ass_document(project.subtitles, project.subtitle_style, layout)
-            (work_dir / SUBTITLES_FILENAME).write_text(document, encoding="utf-8")
-            shutil.copytree(self._fonts_dir, work_dir / FONTS_DIRNAME, dirs_exist_ok=True)
-            subtitles_filename = SUBTITLES_FILENAME
+        end_screen = project.end_screen
+        if end_screen.is_visible:
+            self._text_card_renderer.render(end_screen, layout).save(work_dir / END_SCREEN_FILENAME)
+            images.append(
+                OverlayImage(
+                    END_SCREEN_FILENAME,
+                    start_seconds=max(duration_seconds - end_screen.duration_seconds, 0),
+                    fade_in_seconds=end_screen.fade_in_seconds,
+                )
+            )
 
-        return OverlayInputs(
-            images=images, subtitles_filename=subtitles_filename, fonts_dirname=FONTS_DIRNAME
-        )
+        return OverlayInputs(images=images)
 
-    @staticmethod
     def _filter_graph(
-        project: Project, overlays: OverlayInputs, effect_assets: PreparedEffectAssets
+        self,
+        project: Project,
+        timeline: TrimmedTimeline,
+        overlays: OverlayInputs,
+        effect_assets: PreparedEffectAssets,
     ) -> FilterGraph:
-        scenes = normalize_timeline(project.scenes, project.source.duration_seconds)
-        effects = normalize_effects(project.effects, project.source.duration_seconds)
+        music_id = project.audio.music_media_id
+        audio = AudioSources(
+            settings=project.audio,
+            music_path=self._effect_assets.sound_path(music_id) if music_id else None,
+        )
+        # FFmpeg reads only the trimmed part of the source: for the graph, that is the whole video.
+        trimmed_source = project.source.model_copy(update={"duration_seconds": timeline.duration_seconds})
         return build_filter_graph(
-            scenes, project.source, get_layout(project.layout_id), overlays, effects, effect_assets
+            timeline.scenes,
+            trimmed_source,
+            get_layout(project.layout_id),
+            overlays,
+            timeline.effects,
+            effect_assets,
+            audio,
         )
 
     @staticmethod
-    def _ffmpeg_arguments(request: RenderRequest, graph: FilterGraph) -> Callable[[str], list[str]]:
-        inputs = ["-i", str(request.source_path.resolve())]
+    def _ffmpeg_arguments(
+        request: RenderRequest, timeline: TrimmedTimeline, graph: FilterGraph
+    ) -> Callable[[str], list[str]]:
+        # Seeking before ``-i`` reads only the trimmed part (and is frame accurate when re-encoding).
+        trim = ["-ss", f"{timeline.start_seconds:.3f}", "-t", f"{timeline.duration_seconds:.3f}"]
+        inputs = [*trim, "-i", str(request.source_path.resolve())]
         for graph_input in graph.inputs:
             inputs += graph_input.arguments()
         audio = ["-map", f"[{graph.audio_label}]", "-c:a", "aac", "-b:a", "192k"] if graph.audio_label else []

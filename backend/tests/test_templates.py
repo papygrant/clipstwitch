@@ -32,13 +32,11 @@ def make_project(**changes) -> Project:
 
 def test_a_template_keeps_only_the_chosen_parts():
     project = make_project(branding=BrandingStyle(channel_name="papy_grant"))
-    template = template_from_project(
-        project, "  Ma scène ", TemplatePart(intro_text=False, subtitle_style=False)
-    )
+    template = template_from_project(project, "  Ma scène ", TemplatePart(intro_text=False, frame=False))
 
     assert template.name == "Ma scène"
     assert template.branding.channel_name == "papy_grant"
-    assert template.intro_text is None and template.subtitle_style is None
+    assert template.intro_text is None and template.frame is None
     assert template.crop_placement.cam_crop == project.scenes[0].cam_crop
 
 
@@ -76,3 +74,23 @@ def test_crops_are_refitted_to_a_video_with_other_proportions():
 def test_an_empty_template_is_refused():
     with pytest.raises(ValueError):
         LayoutTemplate(name="vide", layout_id="classic")
+
+
+def test_extra_captures_end_screen_and_sound_travel_with_a_template():
+    from clipstwitch.domain.project import AudioSettings, EndScreen, ExtraCapture
+
+    source = make_project(
+        end_screen=EndScreen(enabled=True, text="À ce soir !"),
+        audio=AudioSettings(music_media_id="music", music_volume=0.4),
+    )
+    capture = ExtraCapture(source_crop=NormalizedRect(x=0.8, y=0, width=0.2, height=0.2), center_y=0.3)
+    source.scenes[0] = source.scenes[0].model_copy(update={"extra_captures": [capture]})
+    template = template_from_project(source, "Avec score", TemplatePart())
+
+    result = apply_template(template, make_project())
+
+    assert result.end_screen.text == "À ce soir !"
+    assert result.audio.music_media_id == "music"
+    copies = [scene.extra_captures[0] for scene in result.scenes]
+    assert all(copy.source_crop == capture.source_crop for copy in copies)
+    assert len({copy.id for copy in copies} | {capture.id}) == 3  # every scene gets its own copy

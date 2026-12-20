@@ -9,6 +9,7 @@ const scene = (id: string, start: number, end: number): Scene => ({
   end_seconds: end,
   layout: 'single',
   cam_crop: null,
+  extra_captures: [],
   game_crop: crop,
 })
 
@@ -22,7 +23,6 @@ const LAYOUT: VerticalLayout = {
   banner_slot: { x: 0, y: 660, width: 1080, height: 130 },
   game_slot: { x: 0, y: 790, width: 1080, height: 1130 },
   single_slot: { x: 0, y: 0, width: 1080, height: 1920 },
-  subtitle_center_y: 1330,
 }
 
 describe('timeline editing', () => {

@@ -55,8 +55,6 @@ class VerticalLayout(BaseModel):
     game_slot: CanvasSlot
     # Used by scenes without a cam: a single crop covers the cam and game slots.
     single_slot: CanvasSlot
-    # Vertical center of the subtitles, kept above the bottom interface of every platform.
-    subtitle_center_y: int
 
     @property
     def canvas_aspect_ratio(self) -> float:
@@ -72,7 +70,6 @@ CLASSIC_LAYOUT = VerticalLayout(
     banner_slot=CanvasSlot(x=0, y=660, width=1080, height=130),
     game_slot=CanvasSlot(x=0, y=790, width=1080, height=1130),
     single_slot=CanvasSlot(x=0, y=0, width=1080, height=1920),
-    subtitle_center_y=1330,
 )
 
 LAYOUT_PRESETS: dict[str, VerticalLayout] = {layout.id: layout for layout in [CLASSIC_LAYOUT]}

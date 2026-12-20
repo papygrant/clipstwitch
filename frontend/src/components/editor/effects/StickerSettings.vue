@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { StickerEffect } from '@/domain/types'
 import SliderField from '../fields/SliderField.vue'
-import MediaPicker from './MediaPicker.vue'
+import MediaPicker from '../fields/MediaPicker.vue'
 import PlacementSettings from './PlacementSettings.vue'
 
 const props = defineProps<{ effect: StickerEffect }>()

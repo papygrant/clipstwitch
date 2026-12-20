@@ -1,7 +1,7 @@
 """HTTP routes for projects. Each route only translates HTTP to a ProjectService call."""
 
 import io
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, UploadFile
 from fastapi.responses import FileResponse, Response
@@ -71,11 +71,16 @@ def get_overlay(project_id: str, container: Annotated[Container, Depends(get_con
     return _png_response(overlay)
 
 
-@router.get("/{project_id}/intro.png")
-def get_intro_text(project_id: str, container: Annotated[Container, Depends(get_container)]) -> Response:
-    """The intro text drawn over the first seconds, exactly as in the export."""
+@router.get("/{project_id}/text-cards/{card_name}.png")
+def get_text_card(
+    project_id: str,
+    card_name: Literal["intro", "end"],
+    container: Annotated[Container, Depends(get_container)],
+) -> Response:
+    """The intro text or the end screen, drawn exactly as in the export."""
     project = container.projects.get_project(project_id)
-    image = container.intro_text_renderer.render(project.intro_text, get_layout(project.layout_id))
+    card = project.intro_text if card_name == "intro" else project.end_screen
+    image = container.text_card_renderer.render(card, get_layout(project.layout_id))
     return _png_response(image)
 
 
@@ -99,11 +104,6 @@ def list_project_jobs(project_id: str, container: Annotated[Container, Depends(g
 @router.post("/{project_id}/analysis", status_code=202)
 def start_analysis(project_id: str, service: Service) -> Job:
     return service.start_analysis(project_id)
-
-
-@router.post("/{project_id}/transcription", status_code=202)
-def start_transcription(project_id: str, service: Service) -> Job:
-    return service.start_transcription(project_id)
 
 
 @router.post("/{project_id}/renders", status_code=202)

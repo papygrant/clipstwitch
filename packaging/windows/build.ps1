@@ -33,7 +33,7 @@ Invoke-Step "Environnement Python" {
     if (-not (Test-Path $BuildVenvDir)) { python -m venv $BuildVenvDir }
     $Python = Join-Path $BuildVenvDir "Scripts\python.exe"
     & $Python -m pip install --upgrade pip
-    & $Python -m pip install "$RepositoryRoot\backend[detection,transcription]" pyinstaller
+    & $Python -m pip install "$RepositoryRoot\backend[detection]" pyinstaller
 }
 
 Invoke-Step "FFmpeg" {

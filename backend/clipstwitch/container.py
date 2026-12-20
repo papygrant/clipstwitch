@@ -9,9 +9,9 @@ from .domain.preferences import StoragePreferences
 from .jobs.job_manager import JobManager
 from .media.clip_downloader import ClipDownloader, YtDlpClipDownloader
 from .rendering.effects.assets import EffectAssetPreparer
-from .rendering.intro_text_renderer import IntroTextRenderer
 from .rendering.overlay_composer import OverlayComposer
 from .rendering.render_pipeline import VerticalVideoRenderer
+from .rendering.text_card_renderer import TextCardRenderer
 from .services.preferences_service import PreferencesService
 from .services.project_service import ProjectService
 from .services.template_service import TemplateService
@@ -21,8 +21,6 @@ from .storage.media_library import MediaLibrary
 from .storage.preferences_repository import PreferencesRepository
 from .storage.project_repository import ProjectRepository
 from .storage.template_repository import TemplateRepository
-from .transcription.faster_whisper_transcriber import FasterWhisperTranscriber
-from .transcription.transcriber import Transcriber
 
 
 @dataclass
@@ -36,7 +34,7 @@ class Container:
     media: MediaLibrary
     effect_assets: EffectAssetPreparer
     overlay_composer: OverlayComposer
-    intro_text_renderer: IntroTextRenderer
+    text_card_renderer: TextCardRenderer
 
 
 @dataclass(frozen=True)
@@ -47,7 +45,6 @@ class ExternalTools:
     """
 
     scene_analyzer_factory: Callable[[], SceneAnalyzer] | None = None
-    transcriber: Transcriber | None = None
     clip_downloader: ClipDownloader | None = None
     default_folders: StoragePreferences | None = None
 
@@ -68,19 +65,12 @@ def build_container(settings: Settings, tools: ExternalTools | None = None) -> C
         ffmpeg_binary=settings.ffmpeg_binary,
         video_encoder=settings.video_encoder,
     )
-    transcriber = tools.transcriber or FasterWhisperTranscriber(
-        model_size=settings.whisper_model,
-        device=settings.whisper_device,
-        language=settings.whisper_language,
-        models_dir=settings.models_dir,
-    )
     projects = ProjectService(
         repository=repository,
         preferences=preferences,
         jobs=jobs,
         scene_analyzer_factory=tools.scene_analyzer_factory
         or (lambda: SceneAnalyzer(create_face_detector(settings.models_dir))),
-        transcriber=transcriber,
         renderer=renderer,
         clip_downloader=tools.clip_downloader or YtDlpClipDownloader(),
         ffprobe_binary=settings.ffprobe_binary,
@@ -95,5 +85,5 @@ def build_container(settings: Settings, tools: ExternalTools | None = None) -> C
         media=media,
         effect_assets=effect_assets,
         overlay_composer=overlay_composer,
-        intro_text_renderer=IntroTextRenderer(settings.fonts_dir),
+        text_card_renderer=TextCardRenderer(settings.fonts_dir),
     )

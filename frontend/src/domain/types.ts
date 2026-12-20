@@ -27,6 +27,19 @@ export interface SourceVideo {
 
 export type SceneLayout = 'split' | 'single'
 
+/** One more part of the source shown where the user wants; it keeps its crop's proportions. */
+export interface ExtraCapture {
+  id: string
+  source_crop: NormalizedRect
+  /** Center of the picture, in fractions (0..1) of the vertical video. */
+  center_x: number
+  center_y: number
+  /** Width, in fractions of the vertical video's width. */
+  width: number
+  show_border: boolean
+  border_color: string
+}
+
 export interface Scene {
   id: string
   start_seconds: number
@@ -34,24 +47,7 @@ export interface Scene {
   layout: SceneLayout
   cam_crop: NormalizedRect | null
   game_crop: NormalizedRect
-}
-
-export interface SubtitleCue {
-  id: string
-  start_seconds: number
-  end_seconds: number
-  text: string
-}
-
-export interface SubtitleStyle {
-  enabled: boolean
-  font_family: string
-  font_size: number
-  text_color: string
-  outline_color: string
-  outline_width: number
-  uppercase: boolean
-  vertical_offset: number
+  extra_captures: ExtraCapture[]
 }
 
 export interface BrandingStyle {
@@ -69,12 +65,11 @@ export interface FrameStyle {
   frame_id: string
 }
 
-/** A title shown at the start of the video, faded out after a few seconds. */
-export interface IntroText {
+/** A block of text drawn over the video for a few seconds. */
+export interface TextCard {
   enabled: boolean
   text: string
   duration_seconds: number
-  fade_out_seconds: number
   /** Center of the text box, in fractions (0..1) of the vertical video. */
   center_x: number
   center_y: number
@@ -84,6 +79,32 @@ export interface IntroText {
   show_background: boolean
   background_color: string
   background_opacity: number
+}
+
+export type TextCardName = 'intro' | 'end'
+
+/** A title shown at the start of the video, faded out after a few seconds. */
+export interface IntroText extends TextCard {
+  fade_out_seconds: number
+}
+
+/** A call to action over the last seconds of the video, faded in. */
+export interface EndScreen extends TextCard {
+  fade_in_seconds: number
+}
+
+/** The exported part of the source. ``end_seconds = null``: up to the end. */
+export interface ClipTrim {
+  start_seconds: number
+  end_seconds: number | null
+}
+
+export interface AudioSettings {
+  normalize_loudness: boolean
+  /** A sound of the media library looped under the clip. */
+  music_media_id: string | null
+  music_volume: number
+  duck_music_under_voice: boolean
 }
 
 export interface FramePreset {
@@ -230,12 +251,13 @@ export interface Project {
   exports: ExportedVideo[]
   layout_id: string
   scenes: Scene[]
-  subtitles: SubtitleCue[]
-  subtitle_style: SubtitleStyle
   branding: BrandingStyle
   frame: FrameStyle
   intro_text: IntroText
+  end_screen: EndScreen
   effects: Effect[]
+  trim: ClipTrim
+  audio: AudioSettings
 }
 
 export type ProjectEdit = Partial<
@@ -244,12 +266,13 @@ export type ProjectEdit = Partial<
     | 'name'
     | 'layout_id'
     | 'scenes'
-    | 'subtitles'
-    | 'subtitle_style'
     | 'branding'
     | 'frame'
     | 'intro_text'
+    | 'end_screen'
     | 'effects'
+    | 'trim'
+    | 'audio'
   >
 >
 
@@ -258,6 +281,7 @@ export interface CropPlacement {
   layout: SceneLayout
   cam_crop: NormalizedRect | null
   game_crop: NormalizedRect
+  extra_captures: ExtraCapture[]
 }
 
 /** A saved set of settings reused on later clips. A part set to null was not saved. */
@@ -270,10 +294,11 @@ export interface LayoutTemplate {
   branding: BrandingStyle | null
   frame: FrameStyle | null
   intro_text: IntroText | null
-  subtitle_style: SubtitleStyle | null
+  end_screen: EndScreen | null
+  audio: AudioSettings | null
 }
 
-export type TemplatePartName = 'crop_placement' | 'branding' | 'frame' | 'intro_text' | 'subtitle_style'
+export type TemplatePartName = 'crop_placement' | 'branding' | 'frame' | 'intro_text' | 'end_screen' | 'audio'
 
 export type TemplateParts = Record<TemplatePartName, boolean>
 
@@ -286,7 +311,6 @@ export interface VerticalLayout {
   banner_slot: CanvasSlot
   game_slot: CanvasSlot
   single_slot: CanvasSlot
-  subtitle_center_y: number
 }
 
 export interface SafeZone {
@@ -298,7 +322,7 @@ export interface SafeZone {
   right: number
 }
 
-export type JobKind = 'import' | 'analysis' | 'transcription' | 'render'
+export type JobKind = 'import' | 'analysis' | 'render'
 export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed'
 
 export interface Job {
