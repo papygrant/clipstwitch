@@ -6,6 +6,9 @@ import { useEffectImages } from '@/composables/useEffectImages'
 import { useEffectPlayback } from '@/composables/useEffectPlayback'
 import { useMusicPlayback } from '@/composables/useMusicPlayback'
 import { useServerImage } from '@/composables/useServerImage'
+import { useTimeEffectsPlayback } from '@/composables/useTimeEffectsPlayback'
+import { expandEffects } from '@/domain/effects'
+import { sceneTransitionAt } from '@/domain/sceneTransitions'
 import { VerticalFrameRenderer } from '@/preview/verticalFrameRenderer'
 import { useEditorStore } from '@/stores/editorStore'
 import { useLayoutStore } from '@/stores/layoutStore'
@@ -17,12 +20,14 @@ const layouts = useLayoutStore()
 
 const effectImages = useEffectImages()
 useEffectPlayback()
+useTimeEffectsPlayback()
 useMusicPlayback()
 
 const canvas = ref<HTMLCanvasElement | null>(null)
 const visibleSafeZone = ref<string | null>('tiktok')
 
 const layout = computed(() => editor.verticalLayout)
+const renderedEffects = computed(() => expandEffects(editor.project?.effects ?? []))
 const safeZone = computed(() => layouts.safeZones.find((zone) => zone.platform === visibleSafeZone.value))
 const safeZoneOptions = computed(() => [
   { label: 'Aucune', value: null },
@@ -61,7 +66,8 @@ function drawLoop(): void {
   const video = player.videoElement
   if (renderer && project && layout.value && video) {
     const time = player.currentTime
-    if (needsRedraw || player.isPlaying || time !== lastDrawnTime) {
+    // A freeze frame keeps zooming while the video is paused.
+    if (needsRedraw || player.isPlaying || player.activeTimeEffect || time !== lastDrawnTime) {
       needsRedraw = false
       lastDrawnTime = time
       renderer.draw({
@@ -75,8 +81,10 @@ function drawLoop(): void {
         endScreen: project.end_screen,
         trim: editor.trim,
         timeSeconds: time,
-        effects: project.effects,
+        effects: renderedEffects.value,
         effectImages: effectImages.value,
+        sceneTransition: sceneTransitionAt(project.effects, project.scenes, time),
+        timeEffect: player.activeTimeEffect,
       })
     }
   }

@@ -1,14 +1,16 @@
-"""Video effects placed on the timeline: zoom, flash, shake, colour filters, zap, animated text,
-stickers, sounds and speed changes.
+"""Video effects placed on the timeline: zoom, flash, shake, colour filters, fades, zap,
+transitions between scenes, animated text, stickers, sounds, speed changes, freeze frames,
+dramatic moments and instant replays.
 
-Every effect has a start and a duration in the time of the *source* video, like the scenes.
-Each kind is its own class with its own settings; the ``kind`` field tells them apart in JSON.
-To add an effect: a class here, added to ``Effect``, then its builder in ``rendering/effects/``
-and its preview in ``frontend/src/preview/effects/``.
+Every effect has a start and a duration in the time of the *source* video, like the scenes
+(except the freeze frame, whose duration is a pause added to the video: see
+``occupies_source_time``). Each kind is its own class with its own settings; the ``kind`` field
+tells them apart in JSON. To add an effect: a class here, added to ``Effect``, then its builder in
+``rendering/effects/`` and its preview in ``frontend/src/preview/effects/``.
 """
 
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
@@ -20,6 +22,10 @@ class TimedEffect(BaseModel):
     id: str = Field(default_factory=new_id)
     start_seconds: float = Field(ge=0)
     duration_seconds: float = Field(gt=0, le=120)
+
+    # False for an effect that adds time instead of covering a part of the source (freeze frame):
+    # only its start has to be inside the video, and its duration is never shortened.
+    occupies_source_time: ClassVar[bool] = True
 
     @property
     def end_seconds(self) -> float:
@@ -73,17 +79,40 @@ class ColorFilterEffect(TimedEffect):
     color_filter: ColorFilter = ColorFilter.BLACK_AND_WHITE
 
 
+class FadeMode(StrEnum):
+    DIP = "dip"  # to the colour and back: a transition
+    FADE_IN = "fade_in"  # from the colour to the picture: an opening
+    FADE_OUT = "fade_out"  # from the picture to the colour: an ending
+
+
 class FadeEffect(TimedEffect):
-    """A dip to a colour and back: the classic transition between two scenes."""
+    """The picture fades to a colour (black, white...) and/or comes back from it."""
 
     kind: Literal["fade"] = "fade"
     color: str = "#000000"
+    mode: FadeMode = FadeMode.DIP
 
 
 class ZapEffect(TimedEffect):
     """TV channel change: static noise and colour glitches that clear up into the video."""
 
     kind: Literal["zap"] = "zap"
+
+
+class TransitionStyle(StrEnum):
+    CROSSFADE = "crossfade"  # the next scene appears through the current one
+    SLIDE_LEFT = "slide_left"  # the next scene pushes the current one to the left
+    SLIDE_RIGHT = "slide_right"
+    SLIDE_UP = "slide_up"
+    SLIDE_DOWN = "slide_down"
+
+
+class SceneTransitionEffect(TimedEffect):
+    """Passage from one scene to the next, on the scene cut closest to the middle of the effect
+    (see ``domain.scene_transitions``). Without a cut inside the effect, it does nothing."""
+
+    kind: Literal["transition"] = "transition"
+    style: TransitionStyle = TransitionStyle.CROSSFADE
 
 
 class OverlayAnimation(StrEnum):
@@ -131,6 +160,41 @@ class SpeedEffect(TimedEffect):
     factor: float = Field(default=0.5, ge=0.25, le=4)
 
 
+class FreezeFrameEffect(TimedEffect):
+    """The picture stops at ``start_seconds`` for ``duration_seconds``, with an optional slow zoom,
+    then the video goes on: the exported video gets longer by the duration."""
+
+    kind: Literal["freeze"] = "freeze"
+    occupies_source_time: ClassVar[bool] = False
+    zoom_factor: float = Field(default=1.4, ge=1, le=2.5)  # 1: no zoom
+    target: ZoomTarget = ZoomTarget.WHOLE
+    center_x: float = Field(default=0.5, ge=0, le=1)
+    center_y: float = Field(default=0.5, ge=0, le=1)
+
+
+class DramaticEffect(TimedEffect):
+    """Slow motion, a colour filter and a slow zoom together: see ``expand_effects``."""
+
+    kind: Literal["dramatic"] = "dramatic"
+    speed_factor: float = Field(default=0.5, ge=0.25, le=1)
+    zoom_factor: float = Field(default=1.3, ge=1, le=2.5)
+    target: ZoomTarget = ZoomTarget.WHOLE
+    color_filter: ColorFilter = ColorFilter.BLACK_AND_WHITE
+
+
+REPLAY_MAXIMUM_SECONDS = 8
+
+
+class InstantReplayEffect(TimedEffect):
+    """Once the moment has played, a quick rewind, then the moment again (slowed down)."""
+
+    kind: Literal["replay"] = "replay"
+    duration_seconds: float = Field(gt=0, le=REPLAY_MAXIMUM_SECONDS)
+    replay_speed: float = Field(default=0.5, ge=0.25, le=1)
+    show_rewind: bool = True
+    show_label: bool = True
+
+
 Effect = Annotated[
     ZoomEffect
     | FlashEffect
@@ -138,10 +202,14 @@ Effect = Annotated[
     | ColorFilterEffect
     | FadeEffect
     | ZapEffect
+    | SceneTransitionEffect
     | TextEffect
     | StickerEffect
     | SoundEffect
-    | SpeedEffect,
+    | SpeedEffect
+    | FreezeFrameEffect
+    | DramaticEffect
+    | InstantReplayEffect,
     Field(discriminator="kind"),
 ]
 
@@ -152,7 +220,7 @@ def normalize_effects(effects: list[Effect], duration_seconds: float) -> list[Ef
     for effect in sorted(effects, key=lambda effect: effect.start_seconds):
         if effect.start_seconds >= duration_seconds - 0.05:
             continue
-        if effect.end_seconds > duration_seconds:
+        if effect.occupies_source_time and effect.end_seconds > duration_seconds:
             effect = effect.model_copy(update={"duration_seconds": duration_seconds - effect.start_seconds})
         kept.append(effect)
     return kept
@@ -192,6 +260,28 @@ def speed_segments(effects: list[Effect], duration_seconds: float) -> list[Speed
     return segments
 
 
-def output_duration(effects: list[Effect], duration_seconds: float) -> float:
-    """Length of the exported video once slow motion and fast forward are applied."""
-    return sum(segment.output_duration_seconds for segment in speed_segments(effects, duration_seconds))
+def expand_effects(effects: list[Effect]) -> list[Effect]:
+    """Effects made of other effects replaced by them: a dramatic moment becomes a slow zoom, a
+    colour filter and a slow motion over the same time. Every later stage sees simple effects."""
+    expanded: list[Effect] = []
+    for effect in effects:
+        if not isinstance(effect, DramaticEffect):
+            expanded.append(effect)
+            continue
+        timing = {"start_seconds": effect.start_seconds, "duration_seconds": effect.duration_seconds}
+        if effect.zoom_factor > 1:
+            expanded.append(
+                ZoomEffect(
+                    id=f"{effect.id}-zoom",
+                    zoom_factor=max(effect.zoom_factor, 1.05),
+                    target=effect.target,
+                    motion=ZoomMotion.PROGRESSIVE,
+                    **timing,
+                )
+            )
+        expanded.append(
+            ColorFilterEffect(id=f"{effect.id}-color", color_filter=effect.color_filter, **timing)
+        )
+        if effect.speed_factor < 1:
+            expanded.append(SpeedEffect(id=f"{effect.id}-speed", factor=effect.speed_factor, **timing))
+    return expanded

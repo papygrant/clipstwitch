@@ -1,4 +1,4 @@
-// Preview of the effects on the whole picture (flash, fade, zap), drawn over the banner.
+// Preview of the effects on the whole picture (flash, fades, zap), drawn over the banner.
 // Export side: backend/clipstwitch/rendering/effects/screen_effects.py.
 import { isActiveAt } from '@/domain/effects'
 import { fadeWeightAt, flashWeightAt, zapWeightsAt } from '@/domain/effectCurves'
@@ -41,7 +41,7 @@ export function drawScreenEffects(
       const weight =
         effect.kind === 'flash'
           ? flashWeightAt(effect.intensity, effect.duration_seconds, t)
-          : fadeWeightAt(effect.duration_seconds, t)
+          : fadeWeightAt(effect.mode, effect.duration_seconds, t)
       context.save()
       context.globalAlpha = weight
       context.fillStyle = effect.color

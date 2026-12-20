@@ -1,12 +1,13 @@
 import { onBeforeUnmount, watch } from 'vue'
 import { mediaApi } from '@/api/mediaApi'
-import { speedAt } from '@/domain/effects'
+import { expandEffects, speedAt } from '@/domain/effects'
 import { useEditorStore } from '@/stores/editorStore'
 import { usePlayerStore } from '@/stores/playerStore'
 
 /**
  * Plays the effects that change the playback itself during the preview: the sounds, and slow
- * motion / fast forward (the source video's playback speed follows the speed effects).
+ * motion / fast forward (the source video's playback speed follows the speed effects, and the
+ * replay speed during an instant replay).
  */
 export function useEffectPlayback() {
   const editor = useEditorStore()
@@ -25,7 +26,7 @@ export function useEffectPlayback() {
       if (effect.start_seconds < fromSeconds || effect.start_seconds >= toSeconds) continue
       const sound = new Audio(mediaApi.fileUrl(effect.media_id))
       sound.volume = Math.min(effect.volume, 1)
-      sound.playbackRate = speedAt(editor.project!.effects, effect.start_seconds)
+      sound.playbackRate = speedAt(expandEffects(editor.project!.effects), effect.start_seconds)
       playingSounds.add(sound)
       sound.onended = () => playingSounds.delete(sound)
       // The sound stops at the end of its effect, like in the export.
@@ -39,7 +40,9 @@ export function useEffectPlayback() {
     (time) => {
       const video = player.videoElement
       if (video && editor.project) {
-        const speed = speedAt(editor.project.effects, time)
+        const active = player.activeTimeEffect
+        const speed =
+          active?.phase === 'replay' ? active.effect.replay_speed : speedAt(expandEffects(editor.project.effects), time)
         if (video.playbackRate !== speed) video.playbackRate = speed
       }
       // Only while playing forward: a seek or a pause does not trigger sounds.

@@ -8,8 +8,9 @@ import { useEditorStore } from '@/stores/editorStore'
 const REFRESH_DELAY_MS = 500
 
 /**
- * Pictures of the text and sticker effects for the preview. Texts are drawn by the backend
- * (same image as in the export), so they are reloaded after the project is saved.
+ * Pictures of the text, sticker and replay ("REPLAY" label) effects for the preview. Texts and
+ * labels are drawn by the backend (same image as in the export), so they are reloaded after the
+ * project is saved.
  */
 export function useEffectImages() {
   const editor = useEditorStore()
@@ -26,9 +27,11 @@ export function useEffectImages() {
     const project = editor.project
     if (!project) return
     const canvasWidth = editor.verticalLayout?.canvas_width ?? 1080
-    const pictureEffects = project.effects.filter((effect) => effect.kind === 'text' || effect.kind === 'sticker')
+    const pictureEffects = project.effects.filter(
+      (effect) => effect.kind === 'text' || effect.kind === 'sticker' || (effect.kind === 'replay' && effect.show_label),
+    )
     const changed = pictureEffects.filter((effect) => loadedVersions.get(effect.id) !== pictureVersion(effect))
-    if (changed.some((effect) => effect.kind === 'text')) await editor.flushSave()
+    if (changed.some((effect) => effect.kind !== 'sticker')) await editor.flushSave()
 
     const next: OverlayEffectImages = new Map()
     for (const effect of pictureEffects) {
@@ -40,14 +43,14 @@ export function useEffectImages() {
       const image = new Image()
       const entry = { image, width: 0, height: 0 }
       image.onload = () => {
-        // A text image is already at its size in the video; a sticker is scaled to its width.
+        // A text or label image is already at its size in the video; a sticker is scaled to its width.
         entry.width = effect.kind === 'sticker' ? canvasWidth * effect.width_ratio : image.naturalWidth
         entry.height = (entry.width * image.naturalHeight) / image.naturalWidth
       }
       image.src =
-        effect.kind === 'text'
-          ? projectsApi.effectImageUrl(project.id, effect.id, project.updated_at)
-          : mediaApi.fileUrl(effect.kind === 'sticker' ? effect.media_id : '')
+        effect.kind === 'sticker'
+          ? mediaApi.fileUrl(effect.media_id)
+          : projectsApi.effectImageUrl(project.id, effect.id, project.updated_at)
       next.set(effect.id, entry)
       loadedVersions.set(effect.id, pictureVersion(effect))
     }

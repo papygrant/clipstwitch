@@ -52,8 +52,8 @@ onBeforeUnmount(() => {
         preload="auto"
         playsinline
         @click="player.togglePlayback()"
-        @play="player.isPlaying = true"
-        @pause="player.isPlaying = false"
+        @play="player.onVideoPlay()"
+        @pause="player.onVideoPause()"
         @loadedmetadata="player.duration = video?.duration ?? 0"
       />
       <template v-if="currentScene && layout && gameSlot">

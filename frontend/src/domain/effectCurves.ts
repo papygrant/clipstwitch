@@ -2,7 +2,7 @@
 // Python side: backend/clipstwitch/rendering/effects/ (content_effects, screen_effects,
 // overlay_effects). `t` is always the time since the start of the effect, in seconds.
 
-import type { OverlayAnimation, ZoomEffect } from './types'
+import type { FadeMode, OverlayAnimation, ZoomEffect } from './types'
 
 const clamp = (value: number, minimum: number, maximum: number) => Math.min(Math.max(value, minimum), maximum)
 
@@ -34,8 +34,11 @@ export function flashWeightAt(intensity: number, duration: number, t: number): n
   return intensity * Math.max(0, 1 - t / duration)
 }
 
-/** Weight of the fade colour: up to 1 at the middle of the effect, then back to 0. */
-export function fadeWeightAt(duration: number, t: number): number {
+/** Weight of the fade colour: up to 1 at the middle and back (dip), from 1 to 0 (opening, fade
+ * in) or from 0 to 1 (closing, fade out). */
+export function fadeWeightAt(mode: FadeMode, duration: number, t: number): number {
+  if (mode === 'fade_in') return Math.max(0, 1 - t / duration)
+  if (mode === 'fade_out') return Math.min(1, t / duration)
   return Math.max(0, 1 - Math.abs((2 * t) / duration - 1))
 }
 

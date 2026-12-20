@@ -3,11 +3,14 @@
 Stages, in order:
 1. each scene is trimmed, then cropped into the layout's slots (and its extra captures placed)
    over a blurred background;
-2. the scenes are joined, then the content effects (zoom, shake, colour filters) are applied;
+2. the scenes are joined (with a crossfade or a slide where a transition is placed), then the
+   content effects (zoom, shake, colour filters) are applied;
 3. the full-canvas images (banner and frame, intro text, end screen) are drawn on top;
-4. the screen effects (flash, fade, zap), then the animated texts and stickers;
-5. the music and the sound effects are mixed in, the loudness evened out, and slow motion /
-   fast forward change the pace last.
+4. the screen effects (flash, fades, zap), then the animated texts and stickers;
+5. the music and the sound effects are mixed in, the loudness evened out, and the time effects
+   (slow motion, fast forward, freeze frames, instant replays) change the playback last.
+
+Effects made of other effects (dramatic moment) are first replaced by them (``expand_effects``).
 
 Times are those of the input as FFmpeg reads it: when the clip is trimmed, the caller gives the
 trimmed scenes, effects and duration (see domain/trim.py).
@@ -15,18 +18,21 @@ trimmed scenes, effects and duration (see domain/trim.py).
 
 from dataclasses import dataclass, field
 
-from ..domain.effects import Effect, output_duration, speed_segments
+from ..domain.effects import Effect, InstantReplayEffect, expand_effects
 from ..domain.extra_captures import EXTRA_CAPTURE_BORDER_PX, extra_capture_placement
 from ..domain.geometry import NormalizedRect, fit_aspect_ratio
 from ..domain.layout import CanvasSlot, VerticalLayout
+from ..domain.playback_timeline import output_duration, playback_segments
 from ..domain.project import AudioSettings, ExtraCapture, Scene, SceneLayout, SourceVideo
+from ..domain.scene_transitions import scene_transitions
 from .effects.assets import PreparedEffectAssets
 from .effects.audio_effects import AudioSources, build_audio
 from .effects.content_effects import apply_content_effects
 from .effects.context import EffectRenderContext
 from .effects.overlay_effects import apply_overlay_effects
+from .effects.playback_timeline import apply_playback_timeline
+from .effects.scene_transitions import join_scenes, scene_extensions
 from .effects.screen_effects import apply_screen_effects
-from .effects.speed_ramp import apply_speed_ramp
 from .graph_builder import FilterGraphBuilder, GraphInput
 
 FULL_FRAME = NormalizedRect(x=0, y=0, width=1, height=1)
@@ -79,7 +85,7 @@ def build_filter_graph(
     effect_assets: PreparedEffectAssets | None = None,
     audio: AudioSources | None = None,
 ) -> FilterGraph:
-    effects = effects or []
+    effects = expand_effects(effects or [])
     effect_assets = effect_assets or PreparedEffectAssets()
     audio_sources = audio or AudioSources(settings=AudioSettings(normalize_loudness=False))
     graph = FilterGraphBuilder()
@@ -90,17 +96,34 @@ def build_filter_graph(
         duration_seconds=source.duration_seconds,
     )
 
+    transitions = scene_transitions(effects, scenes)
+    scene_durations = []
     for index, scene in enumerate(scenes):
-        graph.add_chain(_scene_chain(index, scene, source, layout))
-    scene_labels = "".join(f"[scene{index}]" for index in range(len(scenes)))
-    graph.add_chain(f"{scene_labels}concat=n={len(scenes)}:v=1:a=0,format=yuv420p[composed]")
+        extend_before, extend_after = scene_extensions(index, len(scenes), transitions)
+        extended = scene.model_copy(
+            update={
+                "start_seconds": scene.start_seconds - extend_before,
+                "end_seconds": scene.end_seconds + extend_after,
+            }
+        )
+        graph.add_chain(_scene_chain(index, extended, source, layout))
+        scene_durations.append(extended.end_seconds - extended.start_seconds)
+    scene_labels = [f"scene{index}" for index in range(len(scenes))]
+    join_scenes(graph, scene_labels, scene_durations, transitions, "composed")
 
     video = apply_content_effects(effects, "composed", context)
     video = _draw_overlay_images(overlays, video, context)
     video = apply_screen_effects(effects, video, context)
     video = apply_overlay_effects(effects, effect_assets.images, video, context)
     audio = build_audio(effects, effect_assets.sounds, audio_sources, source.has_audio, context)
-    video, audio = apply_speed_ramp(speed_segments(effects, source.duration_seconds), video, audio, context)
+    replay_labels = {
+        effect.id: effect_assets.images[effect.id]
+        for effect in effects
+        if isinstance(effect, InstantReplayEffect) and effect.id in effect_assets.images
+    }
+    video, audio = apply_playback_timeline(
+        playback_segments(effects, source.duration_seconds), video, audio, replay_labels, context
+    )
 
     graph.add_chain(f"[{video}]format=yuv420p[video_out]")
     if audio is not None:

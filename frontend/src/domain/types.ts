@@ -168,13 +168,25 @@ export interface ColorFilterEffect extends TimedEffect {
   color_filter: ColorFilter
 }
 
+/** dip: to the colour and back; fade_in: from the colour (opening); fade_out: to the colour. */
+export type FadeMode = 'dip' | 'fade_in' | 'fade_out'
+
 export interface FadeEffect extends TimedEffect {
   kind: 'fade'
   color: string
+  mode: FadeMode
 }
 
 export interface ZapEffect extends TimedEffect {
   kind: 'zap'
+}
+
+export type TransitionStyle = 'crossfade' | 'slide_left' | 'slide_right' | 'slide_up' | 'slide_down'
+
+/** Passage between two scenes, on the scene cut closest to its middle (see sceneTransitions.ts). */
+export interface SceneTransitionEffect extends TimedEffect {
+  kind: 'transition'
+  style: TransitionStyle
 }
 
 export type OverlayAnimation = 'pop' | 'slide' | 'fade'
@@ -214,6 +226,33 @@ export interface SpeedEffect extends TimedEffect {
   factor: number
 }
 
+/** The picture stops at its start for its duration (time added to the video), with a slow zoom. */
+export interface FreezeFrameEffect extends TimedEffect {
+  kind: 'freeze'
+  /** 1: no zoom. */
+  zoom_factor: number
+  target: ZoomTarget
+  center_x: number
+  center_y: number
+}
+
+/** Slow motion + colour filter + slow zoom (see expandEffects). */
+export interface DramaticEffect extends TimedEffect {
+  kind: 'dramatic'
+  speed_factor: number
+  zoom_factor: number
+  target: ZoomTarget
+  color_filter: ColorFilter
+}
+
+/** Once the moment has played: a quick rewind, then the moment again. */
+export interface InstantReplayEffect extends TimedEffect {
+  kind: 'replay'
+  replay_speed: number
+  show_rewind: boolean
+  show_label: boolean
+}
+
 export type Effect =
   | ZoomEffect
   | FlashEffect
@@ -221,10 +260,14 @@ export type Effect =
   | ColorFilterEffect
   | FadeEffect
   | ZapEffect
+  | SceneTransitionEffect
   | TextEffect
   | StickerEffect
   | SoundEffect
   | SpeedEffect
+  | FreezeFrameEffect
+  | DramaticEffect
+  | InstantReplayEffect
 
 export type EffectKind = Effect['kind']
 

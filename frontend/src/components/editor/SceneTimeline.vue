@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { assignTimelineRows, describeEffect } from '@/domain/effects'
+import { assignTimelineRows, describeEffect, sourceSpan } from '@/domain/effects'
 import { withTrimEnd, withTrimStart } from '@/domain/trim'
 import type { Effect } from '@/domain/types'
 import { usePointerDrag } from '@/composables/usePointerDrag'
@@ -21,6 +21,7 @@ function percent(seconds: number): string {
 }
 
 const EFFECT_ROW_HEIGHT_PX = 16
+const MOMENT_BLOCK_WIDTH_PX = 18
 const effectRows = computed(() => assignTimelineRows(editor.project?.effects ?? []))
 const effectRowCount = computed(() => Math.max(1, ...[...effectRows.value.values()].map((row) => row + 1)))
 
@@ -35,7 +36,7 @@ function startDraggingEffect(event: PointerEvent, effect: Effect): void {
       moved = true
       const start = initialStart + deltaX * duration.value
       editor.updateEffect(effect.id, {
-        start_seconds: Math.max(Math.min(start, duration.value - effect.duration_seconds), 0),
+        start_seconds: Math.max(Math.min(start, duration.value - Math.max(sourceSpan(effect), 0.1)), 0),
       })
     },
     () => {
@@ -93,7 +94,8 @@ function startScrubbing(event: PointerEvent): void {
         :class="[describeEffect(effect.kind).family, { selected: effect.id === editor.selectedEffectId }]"
         :style="{
           left: percent(effect.start_seconds),
-          width: percent(effect.duration_seconds),
+          // A freeze frame is a moment (a pause added there), not a part of the clip.
+          width: sourceSpan(effect) > 0 ? percent(sourceSpan(effect)) : `${MOMENT_BLOCK_WIDTH_PX}px`,
           top: `${2 + (effectRows.get(effect.id) ?? 0) * EFFECT_ROW_HEIGHT_PX}px`,
         }"
         :title="`${describeEffect(effect.kind).label} (glisser pour déplacer)`"
