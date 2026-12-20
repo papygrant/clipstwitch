@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from .api import frames, jobs, layouts, preferences, projects, templates
+from .api import frames, jobs, layouts, media, preferences, projects, templates
 from .api.errors import register_error_handlers
 from .api.frontend import mount_frontend
 from .container import Container, build_container
@@ -40,6 +40,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         frames.router,
         preferences.router,
         templates.router,
+        media.router,
     ):
         app.include_router(router)
     app.mount("/assets/fonts", StaticFiles(directory=settings.fonts_dir), name="fonts")

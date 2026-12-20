@@ -101,6 +101,124 @@ export interface ExportedVideo {
   created_at: string
 }
 
+// --- effects (backend/clipstwitch/domain/effects.py) ---------------------------------------
+
+interface TimedEffect {
+  id: string
+  start_seconds: number
+  duration_seconds: number
+}
+
+export type ZoomMotion = 'punch' | 'progressive'
+export type ZoomTarget = 'game' | 'cam' | 'whole'
+
+export interface ZoomEffect extends TimedEffect {
+  kind: 'zoom'
+  zoom_factor: number
+  target: ZoomTarget
+  /** Point kept in place, in fractions (0..1) of the zoomed part. */
+  center_x: number
+  center_y: number
+  motion: ZoomMotion
+}
+
+export interface FlashEffect extends TimedEffect {
+  kind: 'flash'
+  color: string
+  intensity: number
+}
+
+export interface ShakeEffect extends TimedEffect {
+  kind: 'shake'
+  intensity: number
+}
+
+export type ColorFilter =
+  | 'black_and_white'
+  | 'vintage'
+  | 'saturated'
+  | 'warm'
+  | 'cold'
+  | 'contrast'
+  | 'negative'
+
+export interface ColorFilterEffect extends TimedEffect {
+  kind: 'color_filter'
+  color_filter: ColorFilter
+}
+
+export interface FadeEffect extends TimedEffect {
+  kind: 'fade'
+  color: string
+}
+
+export interface ZapEffect extends TimedEffect {
+  kind: 'zap'
+}
+
+export type OverlayAnimation = 'pop' | 'slide' | 'fade'
+
+interface OverlayPlacement {
+  center_x: number
+  center_y: number
+  animation: OverlayAnimation
+}
+
+export interface TextEffect extends TimedEffect, OverlayPlacement {
+  kind: 'text'
+  text: string
+  font_family: string
+  font_size: number
+  text_color: string
+  show_background: boolean
+  background_color: string
+  background_opacity: number
+}
+
+export interface StickerEffect extends TimedEffect, OverlayPlacement {
+  kind: 'sticker'
+  media_id: string
+  /** Width as a fraction of the vertical video's width. */
+  width_ratio: number
+}
+
+export interface SoundEffect extends TimedEffect {
+  kind: 'sound'
+  media_id: string
+  volume: number
+}
+
+export interface SpeedEffect extends TimedEffect {
+  kind: 'speed'
+  factor: number
+}
+
+export type Effect =
+  | ZoomEffect
+  | FlashEffect
+  | ShakeEffect
+  | ColorFilterEffect
+  | FadeEffect
+  | ZapEffect
+  | TextEffect
+  | StickerEffect
+  | SoundEffect
+  | SpeedEffect
+
+export type EffectKind = Effect['kind']
+
+export type MediaKind = 'image' | 'sound'
+
+export interface MediaAsset {
+  id: string
+  label: string
+  kind: MediaKind
+  filename: string
+  width: number | null
+  height: number | null
+  duration_seconds: number | null
+}
+
 export interface Project {
   id: string
   name: string
@@ -117,12 +235,21 @@ export interface Project {
   branding: BrandingStyle
   frame: FrameStyle
   intro_text: IntroText
+  effects: Effect[]
 }
 
 export type ProjectEdit = Partial<
   Pick<
     Project,
-    'name' | 'layout_id' | 'scenes' | 'subtitles' | 'subtitle_style' | 'branding' | 'frame' | 'intro_text'
+    | 'name'
+    | 'layout_id'
+    | 'scenes'
+    | 'subtitles'
+    | 'subtitle_style'
+    | 'branding'
+    | 'frame'
+    | 'intro_text'
+    | 'effects'
   >
 >
 

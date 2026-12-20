@@ -3,8 +3,10 @@ import { computed, ref } from 'vue'
 import { projectsApi } from '@/api/projectsApi'
 import { templatesApi } from '@/api/templatesApi'
 import { changeSceneLayout, findSceneIndexAt, removeScene, splitSceneAt } from '@/domain/timeline'
+import { sortEffects } from '@/domain/effects'
 import type {
   BrandingStyle,
+  Effect,
   FrameStyle,
   IntroText,
   NormalizedRect,
@@ -18,6 +20,8 @@ import type {
 import { useLayoutStore } from './layoutStore'
 
 const AUTOSAVE_DELAY_MS = 600
+
+export const newShortId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12)
 
 type EditableField = keyof ProjectEdit
 
@@ -72,7 +76,7 @@ export const useEditorStore = defineStore('editor', () => {
 
   function splitAt(timeSeconds: number): void {
     if (!project.value) return
-    setScenes(splitSceneAt(project.value.scenes, timeSeconds, () => crypto.randomUUID().replaceAll('-', '').slice(0, 12)))
+    setScenes(splitSceneAt(project.value.scenes, timeSeconds, newShortId))
   }
 
   function deleteScene(sceneId: string): void {
@@ -123,6 +127,43 @@ export const useEditorStore = defineStore('editor', () => {
     markDirty('intro_text')
   }
 
+  // --- effects ----------------------------------------------------------------------
+
+  const selectedEffectId = ref<string | null>(null)
+  const selectedEffect = computed(
+    () => project.value?.effects.find((effect) => effect.id === selectedEffectId.value) ?? null,
+  )
+
+  function setEffects(effects: Effect[]): void {
+    if (!project.value) return
+    project.value.effects = sortEffects(effects)
+    markDirty('effects')
+  }
+
+  function addEffects(effects: Effect[]): void {
+    if (!project.value || effects.length === 0) return
+    setEffects([...project.value.effects, ...effects])
+    selectedEffectId.value = effects[0].id
+  }
+
+  /** Change some settings of an effect (the kind never changes). */
+  function updateEffect(effectId: string, changes: Partial<Effect>): void {
+    if (!project.value) return
+    setEffects(
+      project.value.effects.map((effect) => (effect.id === effectId ? ({ ...effect, ...changes } as Effect) : effect)),
+    )
+  }
+
+  function removeEffect(effectId: string): void {
+    if (!project.value) return
+    setEffects(project.value.effects.filter((effect) => effect.id !== effectId))
+    if (selectedEffectId.value === effectId) selectedEffectId.value = null
+  }
+
+  function selectEffect(effectId: string | null): void {
+    selectedEffectId.value = effectId
+  }
+
   /** Apply a saved template: the server changes the project, which is then taken as is. */
   async function applyTemplate(templateId: string): Promise<void> {
     if (!project.value) return
@@ -170,6 +211,7 @@ export const useEditorStore = defineStore('editor', () => {
       // The server may normalize the timeline (sorting, closing gaps): take its version,
       // unless the user changed scenes again during the request.
       if (!dirtyFields.has('scenes')) current.scenes = saved.scenes
+      if (!dirtyFields.has('effects')) current.effects = saved.effects
       current.updated_at = saved.updated_at
       saveState.value = dirtyFields.size ? 'pending' : 'saved'
       saveError.value = null
@@ -199,6 +241,12 @@ export const useEditorStore = defineStore('editor', () => {
     updateFrame,
     updateIntroText,
     applyTemplate,
+    selectedEffectId,
+    selectedEffect,
+    addEffects,
+    updateEffect,
+    removeEffect,
+    selectEffect,
     rename,
     flushSave,
   }

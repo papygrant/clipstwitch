@@ -24,7 +24,7 @@ def test_each_scene_is_trimmed_composed_then_concatenated_under_banner_and_subti
         images=[OverlayImage("overlay.png")], subtitles_filename="subtitles.ass", fonts_dirname="fonts"
     )
 
-    graph = build_filter_graph(scenes, SOURCE, CLASSIC_LAYOUT, overlays)
+    graph = build_filter_graph(scenes, SOURCE, CLASSIC_LAYOUT, overlays).text
 
     assert "trim=start=0.000:end=4.000" in graph
     assert "trim=start=4.000:end=10.000" in graph

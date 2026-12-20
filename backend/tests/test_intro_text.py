@@ -37,7 +37,7 @@ def test_intro_is_only_shown_at_the_start_and_faded_out():
     scenes = [Scene(start_seconds=0, end_seconds=10, layout=SceneLayout.SINGLE, game_crop=FULL)]
     overlays = OverlayInputs(images=[OverlayImage("intro.png", visible_seconds=3, fade_out_seconds=0.5)])
 
-    graph = build_filter_graph(scenes, SOURCE, CLASSIC_LAYOUT, overlays)
+    graph = build_filter_graph(scenes, SOURCE, CLASSIC_LAYOUT, overlays).text
 
     assert "fade=t=out:st=2.500:d=0.500:alpha=1" in graph
     assert "enable='lte(t,3.000)'" in graph

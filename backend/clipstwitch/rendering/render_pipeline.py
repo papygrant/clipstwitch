@@ -6,12 +6,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..domain.effects import normalize_effects
 from ..domain.layout import get_layout
 from ..domain.project import Project
 from ..domain.scene_timeline import normalize_timeline
 from .ass_subtitles import build_ass_document
+from .effects.assets import EffectAssetPreparer, PreparedEffectAssets
 from .ffmpeg_runner import FfmpegError, run_ffmpeg
-from .filter_graph import OverlayImage, OverlayInputs, build_filter_graph
+from .filter_graph import FilterGraph, OverlayImage, OverlayInputs, build_filter_graph
 from .intro_text_renderer import IntroTextRenderer
 from .overlay_composer import OverlayComposer
 from .video_encoders import FALLBACK_VIDEO_ENCODER, encoder_arguments
@@ -38,9 +40,15 @@ class RenderRequest:
 
 class VerticalVideoRenderer:
     def __init__(
-        self, fonts_dir: Path, overlay_composer: OverlayComposer, ffmpeg_binary: str, video_encoder: str
+        self,
+        fonts_dir: Path,
+        overlay_composer: OverlayComposer,
+        effect_assets: EffectAssetPreparer,
+        ffmpeg_binary: str,
+        video_encoder: str,
     ):
         self._fonts_dir = fonts_dir
+        self._effect_assets = effect_assets
         self._ffmpeg_binary = ffmpeg_binary
         self._video_encoder = video_encoder
         self._overlay_composer = overlay_composer
@@ -52,27 +60,34 @@ class VerticalVideoRenderer:
             raise ValueError("Le projet n'a aucune scène à exporter.")
         report_progress(0.01, "Préparation de l'habillage")
         overlays = self._prepare_overlays(project, request.work_dir)
-        arguments = self._ffmpeg_arguments(request, overlays)
+        effects = normalize_effects(project.effects, project.source.duration_seconds)
+        effect_assets = self._effect_assets.prepare(effects, get_layout(project.layout_id), request.work_dir)
+        graph = self._filter_graph(project, overlays, effect_assets)
+        arguments = self._ffmpeg_arguments(request, graph)
 
         def on_ffmpeg_progress(progress: float) -> None:
             report_progress(0.02 + 0.97 * progress, "Encodage de la vidéo")
 
         try:
-            self._run(arguments(self._video_encoder), request, on_ffmpeg_progress)
+            self._run(arguments(self._video_encoder), request, graph.duration_seconds, on_ffmpeg_progress)
         except FfmpegError:
             if self._video_encoder == FALLBACK_VIDEO_ENCODER:
                 raise
             logger.warning("Encoder %s failed, retrying with %s", self._video_encoder, FALLBACK_VIDEO_ENCODER)
             report_progress(0.02, "Encodeur GPU indisponible, encodage sur le processeur")
-            self._run(arguments(FALLBACK_VIDEO_ENCODER), request, on_ffmpeg_progress)
+            self._run(arguments(FALLBACK_VIDEO_ENCODER), request, graph.duration_seconds, on_ffmpeg_progress)
 
     def _run(
-        self, arguments: list[str], request: RenderRequest, on_progress: Callable[[float], None]
+        self,
+        arguments: list[str],
+        request: RenderRequest,
+        duration_seconds: float,
+        on_progress: Callable[[float], None],
     ) -> None:
         run_ffmpeg(
             arguments,
             working_dir=request.work_dir,
-            expected_duration_seconds=request.project.source.duration_seconds,
+            expected_duration_seconds=duration_seconds,
             on_progress=on_progress,
             ffmpeg_binary=self._ffmpeg_binary,
         )
@@ -107,33 +122,36 @@ class VerticalVideoRenderer:
             images=images, subtitles_filename=subtitles_filename, fonts_dirname=FONTS_DIRNAME
         )
 
-    def _ffmpeg_arguments(
-        self, request: RenderRequest, overlays: OverlayInputs
-    ) -> Callable[[str], list[str]]:
-        project = request.project
-        layout = get_layout(project.layout_id)
+    @staticmethod
+    def _filter_graph(
+        project: Project, overlays: OverlayInputs, effect_assets: PreparedEffectAssets
+    ) -> FilterGraph:
         scenes = normalize_timeline(project.scenes, project.source.duration_seconds)
-        filter_graph = build_filter_graph(scenes, project.source, layout, overlays)
+        effects = normalize_effects(project.effects, project.source.duration_seconds)
+        return build_filter_graph(
+            scenes, project.source, get_layout(project.layout_id), overlays, effects, effect_assets
+        )
 
+    @staticmethod
+    def _ffmpeg_arguments(request: RenderRequest, graph: FilterGraph) -> Callable[[str], list[str]]:
         inputs = ["-i", str(request.source_path.resolve())]
-        frame_rate = f"{project.source.frame_rate:.3f}"
-        for image in overlays.images:
-            inputs += ["-loop", "1", "-framerate", frame_rate, "-i", image.filename]
-        audio = ["-map", "0:a:0", "-c:a", "aac", "-b:a", "192k"] if project.source.has_audio else []
+        for graph_input in graph.inputs:
+            inputs += graph_input.arguments()
+        audio = ["-map", f"[{graph.audio_label}]", "-c:a", "aac", "-b:a", "192k"] if graph.audio_label else []
 
         def for_encoder(encoder: str) -> list[str]:
             return [
                 *inputs,
                 "-filter_complex",
-                filter_graph,
+                graph.text,
                 "-map",
-                "[video_out]",
+                f"[{graph.video_label}]",
                 *audio,
                 *encoder_arguments(encoder),
                 "-movflags",
                 "+faststart",
                 "-t",
-                f"{project.source.duration_seconds:.3f}",
+                f"{graph.duration_seconds:.3f}",
                 str(request.output_path.resolve()),
             ]
 

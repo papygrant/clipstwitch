@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import SelectButton from 'primevue/selectbutton'
 import { projectsApi } from '@/api/projectsApi'
+import { useEffectImages } from '@/composables/useEffectImages'
+import { useEffectPlayback } from '@/composables/useEffectPlayback'
 import { VerticalFrameRenderer } from '@/preview/verticalFrameRenderer'
 import { useEditorStore } from '@/stores/editorStore'
 import { useLayoutStore } from '@/stores/layoutStore'
@@ -10,6 +12,9 @@ import { usePlayerStore } from '@/stores/playerStore'
 const editor = useEditorStore()
 const player = usePlayerStore()
 const layouts = useLayoutStore()
+
+const effectImages = useEffectImages()
+useEffectPlayback()
 
 const canvas = ref<HTMLCanvasElement | null>(null)
 const visibleSafeZone = ref<string | null>('tiktok')
@@ -72,6 +77,8 @@ function drawLoop(): void {
       timeSeconds: time,
       activeCue: project.subtitles.find((cue) => time >= cue.start_seconds && time < cue.end_seconds),
       subtitleStyle: project.subtitle_style,
+      effects: project.effects,
+      effectImages: effectImages.value,
     })
   }
   animationFrame = requestAnimationFrame(drawLoop)
