@@ -11,7 +11,6 @@ import TabList from 'primevue/tablist'
 import Tab from 'primevue/tab'
 import TabPanels from 'primevue/tabpanels'
 import TabPanel from 'primevue/tabpanel'
-import Tag from 'primevue/tag'
 import { projectsApi } from '@/api/projectsApi'
 import { useJobRunner } from '@/composables/useJobRunner'
 import { useEditorStore } from '@/stores/editorStore'
@@ -43,13 +42,14 @@ const exportButtonLabel = computed(() =>
   render.isRunning.value ? `Export ${render.progressPercent.value} %` : 'Export',
 )
 
-const SAVE_STATE_TAGS = {
-  saved: { label: 'Enregistré', severity: 'success' },
-  pending: { label: 'Modifié', severity: 'secondary' },
-  saving: { label: 'Enregistrement…', severity: 'info' },
-  error: { label: 'Erreur d’enregistrement', severity: 'danger' },
+// The save state is a single icon; its meaning is in the tooltip.
+const SAVE_STATE_ICONS = {
+  saved: { icon: 'pi pi-check', label: 'Enregistré' },
+  pending: { icon: 'pi pi-circle-fill', label: 'Modifications en attente' },
+  saving: { icon: 'pi pi-spin pi-spinner', label: 'Enregistrement…' },
+  error: { icon: 'pi pi-exclamation-triangle', label: 'Erreur d’enregistrement' },
 } as const
-const saveTag = computed(() => SAVE_STATE_TAGS[editor.saveState])
+const saveIndicator = computed(() => SAVE_STATE_ICONS[editor.saveState])
 
 function startAnalysis(): void {
   void analysis.run(() => projectsApi.startAnalysis(props.projectId))
@@ -90,15 +90,6 @@ onBeforeUnmount(() => {
 <template>
   <Message v-if="loadError" severity="error">{{ loadError }}</Message>
   <section v-else-if="editor.project" class="editor">
-    <Teleport to="#header-actions">
-      <Button label="Modèles" icon="pi pi-bookmark" text @click="isTemplatesDialogOpen = true" />
-      <Button
-        :label="exportButtonLabel"
-        icon="pi pi-download"
-        :loading="render.isRunning.value"
-        @click="isExportDialogOpen = true"
-      />
-    </Teleport>
     <Dialog v-model:visible="isTemplatesDialogOpen" header="Modèles" modal :style="{ width: '30rem' }">
       <TemplatePanel />
     </Dialog>
@@ -113,15 +104,24 @@ onBeforeUnmount(() => {
         :model-value="editor.project.name"
         @update:model-value="editor.rename($event ?? '')"
       />
-      <Tag :value="saveTag.label" :severity="saveTag.severity" v-tooltip.bottom="editor.saveError ?? ''" />
+      <i
+        :class="[saveIndicator.icon, 'save-indicator', `save-indicator--${editor.saveState}`]"
+        :aria-label="saveIndicator.label"
+        v-tooltip.bottom="editor.saveError ?? saveIndicator.label"
+      />
       <span class="spacer" />
+      <Button label="Modèles" icon="pi pi-bookmark" severity="secondary" @click="isTemplatesDialogOpen = true" />
       <Button
-        label="Détecter la cam automatiquement"
-        icon="pi pi-sparkles"
-        severity="secondary"
-        :loading="analysis.isRunning.value"
-        v-tooltip.bottom="'Remplace les scènes actuelles par une nouvelle détection'"
-        @click="startAnalysis"
+        :label="exportButtonLabel"
+        icon="pi pi-download"
+        :loading="render.isRunning.value"
+        @click="isExportDialogOpen = true"
+      />
+      <Button
+        label="Dossiers import/export"
+        icon="pi pi-folder-open"
+        text
+        @click="router.push({ name: 'settings' })"
       />
     </header>
 
@@ -152,7 +152,7 @@ onBeforeUnmount(() => {
             <Tab value="branding">Habillage</Tab>
           </TabList>
           <TabPanels>
-            <TabPanel value="scene"><ScenePanel /></TabPanel>
+            <TabPanel value="scene"><ScenePanel :is-detecting="analysis.isRunning.value" @detect="startAnalysis" /></TabPanel>
             <TabPanel value="intro"><IntroTextPanel /></TabPanel>
             <TabPanel value="effects"><EffectsPanel /></TabPanel>
             <TabPanel value="branding">
@@ -187,6 +187,23 @@ onBeforeUnmount(() => {
   font-size: 1.1rem;
   font-weight: 800;
   min-width: 18rem;
+}
+
+.save-indicator {
+  font-size: 1rem;
+  color: var(--text-muted);
+}
+
+.save-indicator--saved {
+  color: #00c8af;
+}
+
+.save-indicator--pending {
+  font-size: 0.5rem;
+}
+
+.save-indicator--error {
+  color: #ff4f4f;
 }
 
 .spacer {

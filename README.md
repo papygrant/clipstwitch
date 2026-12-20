@@ -83,7 +83,7 @@ npm run dev
 ## 3. Utilisation
 
 1. **Importer** : glisse une vidéo dans la page d'accueil, ou colle le lien d'un clip Twitch.
-2. **Vérifier les scènes** : la détection de la cam se lance toute seule. Sur la vidéo source, le cadre
+2. **Vérifier les scènes** : la détection de la cam se lance toute seule (et se relance depuis l'onglet *Scène*). Sur la vidéo source, le cadre
    violet est la cam et le cadre vert le jeu. Fais glisser un cadre pour le déplacer, et n'importe
    lequel de ses 4 coins pour le redimensionner (les proportions restent bonnes automatiquement).
    - La cam change de place ? Place la vidéo au bon instant et clique **« Couper la scène ici »**
@@ -103,12 +103,12 @@ npm run dev
 5. **Habillage** : nom de la chaîne, logo Twitch et couleurs du bandeau ; cadre autour de la vidéo
    (à cocher), choix du visuel ou import de ton propre PNG (centre transparent : les coins gardent
    leur forme, les bords s'étirent).
-6. **Modèles** : une fois un clip bien réglé, bouton **Modèles** dans la barre du haut → donne un
+6. **Modèles** : une fois un clip bien réglé, bouton **Modèles** au-dessus de l'aperçu → donne un
    nom (ex. « Cam en haut à droite »), coche ce qu'il faut garder (cadres de capture, bandeau, cadre,
    intro) puis **« Enregistrer le modèle »**. Sur un autre clip, **« Appliquer à ce clip »**
    reprend tout d'un coup. Les cadres de capture sont pris dans la scène affichée et posés sur
    toutes les scènes du clip ; relancer la détection automatique les remplace.
-7. **Export** : bouton **Export** dans la barre du haut → **« Exporter la vidéo verticale »**. Tu
+7. **Export** : bouton **Export** au-dessus de l'aperçu → **« Exporter la vidéo verticale »**. Tu
    peux fermer la fenêtre pendant l'export : l'avancement reste affiché sur le bouton. La vidéo est encodée sur la carte graphique
    (NVENC) et enregistrée dans ton dossier de vidéos verticales.
 
@@ -213,7 +213,7 @@ packaging/windows/             Fabrication de l'installateur ClipsTwitch-Setup.e
 | Une nouvelle tâche longue (ex. publication sur TikTok) | Un module dédié (ex. `publishing/`) derrière une interface, une méthode `start_…` dans un service, une route dans `api/`, un `JobKind` |
 | Un autre élément affiché quelques secondes (ex. texte de fin) | Un renderer d'image dans `rendering/` (comme `intro_text_renderer.py`), ajouté aux `OverlayImage` dans `render_pipeline.py` avec ses horaires |
 | Un nouvel onglet dans l'éditeur | Un composant dans `components/editor/` ajouté aux `Tabs` de `views/EditorView.vue` |
-| Un nouveau bouton dans la barre du haut (comme Modèles ou Export) | Un `Button` dans le `Teleport to="#header-actions"` de `views/EditorView.vue`, qui ouvre son panneau dans une `Dialog` |
+| Un nouveau bouton d'action de l'éditeur (comme Modèles ou Export) | Un `Button` dans `editor-header` de `views/EditorView.vue`, qui ouvre son panneau dans une `Dialog` |
 
 ### Fabriquer l'installateur Windows
 

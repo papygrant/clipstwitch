@@ -8,6 +8,9 @@ import type { SceneLayout } from '@/domain/types'
 import { useEditorStore } from '@/stores/editorStore'
 import { usePlayerStore } from '@/stores/playerStore'
 
+// The detection job belongs to the editor page, which also starts it right after an import.
+defineProps<{ isDetecting: boolean }>()
+const emit = defineEmits<{ detect: [] }>()
 const editor = useEditorStore()
 const player = usePlayerStore()
 
@@ -22,6 +25,16 @@ const sceneNumber = computed(() => (editor.project && scene.value ? editor.proje
 
 <template>
   <div v-if="scene && editor.project">
+    <Button
+      label="Détecter la cam automatiquement"
+      icon="pi pi-sparkles"
+      severity="secondary"
+      class="detect-button"
+      :loading="isDetecting"
+      v-tooltip.bottom="'Remplace les scènes actuelles par une nouvelle détection'"
+      @click="emit('detect')"
+    />
+
     <h3>Scène {{ sceneNumber }} / {{ editor.project.scenes.length }}</h3>
     <p class="muted">{{ formatTime(scene.start_seconds) }} → {{ formatTime(scene.end_seconds) }}</p>
 
@@ -57,6 +70,11 @@ const sceneNumber = computed(() => (editor.project && scene.value ? editor.proje
 </template>
 
 <style scoped>
+.detect-button {
+  width: 100%;
+  margin-bottom: 1rem;
+}
+
 h3 {
   margin: 0 0 0.2rem;
 }
