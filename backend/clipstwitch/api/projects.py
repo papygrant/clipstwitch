@@ -9,10 +9,10 @@ from PIL import Image
 from pydantic import BaseModel, HttpUrl
 
 from ..container import Container
-from ..domain.effects import StickerEffect, TextEffect
 from ..domain.layout import get_layout
 from ..domain.project import Project, ProjectEdit
 from ..jobs.job_manager import Job
+from ..rendering.effects.assets import has_picture
 from ..services.project_service import ProjectService
 from .dependencies import get_container, get_project_service
 
@@ -88,10 +88,10 @@ def get_text_card(
 def get_effect_image(
     project_id: str, effect_id: str, container: Annotated[Container, Depends(get_container)]
 ) -> Response:
-    """The picture of a text or sticker effect, at its size in the video (for the preview)."""
+    """The picture of a text, sticker or replay effect, at its size in the video (for the preview)."""
     project = container.projects.get_project(project_id)
     effect = next((effect for effect in project.effects if effect.id == effect_id), None)
-    if not isinstance(effect, TextEffect | StickerEffect):
+    if effect is None or not has_picture(effect):
         raise FileNotFoundError(f"Effet sans image : {effect_id}")
     return _png_response(container.effect_assets.image_for(effect, get_layout(project.layout_id)))
 

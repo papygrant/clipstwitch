@@ -1,41 +1,57 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import Button from 'primevue/button'
-import SelectButton from 'primevue/selectbutton'
-import { EFFECT_CATALOG, createEffect, describeEffect, sceneCutTimes, transitionsAtSceneCuts } from '@/domain/effects'
+import {
+  EFFECT_CATALOG,
+  SCENE_CUT_TRANSITIONS,
+  createEffect,
+  describeEffect,
+  nearestSceneCut,
+  sceneCutTimes,
+  transitionsAtSceneCuts,
+  type SceneCutTransition,
+} from '@/domain/effects'
 import { formatTime } from '@/domain/formatTime'
-import type { EffectKind } from '@/domain/types'
+import type { Effect, EffectKind } from '@/domain/types'
 import { newShortId, useEditorStore } from '@/stores/editorStore'
 import { usePlayerStore } from '@/stores/playerStore'
+import ChoiceField from '../fields/ChoiceField.vue'
 import EffectEditor from './EffectEditor.vue'
 
 const editor = useEditorStore()
 const player = usePlayerStore()
 
-type TransitionKind = 'fade' | 'flash' | 'zap'
-const TRANSITION_OPTIONS: { label: string; value: TransitionKind }[] = [
-  { label: 'Fondu', value: 'fade' },
-  { label: 'Flash', value: 'flash' },
-  { label: 'Zap', value: 'zap' },
-]
-const transitionKind = ref<TransitionKind>('fade')
+const TRANSITION_LABELS = Object.fromEntries(
+  Object.entries(SCENE_CUT_TRANSITIONS).map(([choice, transition]) => [choice, transition.label]),
+) as Record<SceneCutTransition, string>
+const transitionChoice = ref<SceneCutTransition>('crossfade')
 
 const project = computed(() => editor.project!)
+const videoDuration = computed(() => project.value.source.duration_seconds)
 const sceneCutCount = computed(() => sceneCutTimes(project.value.scenes).length)
 
-function addEffect(kind: EffectKind): void {
-  const effect = createEffect(kind, player.currentTime, project.value.source.duration_seconds, newShortId)
-  editor.addEffects([effect])
+function isAvailable(kind: EffectKind): boolean {
+  return kind !== 'transition' || sceneCutCount.value > 0
 }
 
-function addZapAtStart(): void {
-  editor.addEffects([createEffect('zap', 0, project.value.source.duration_seconds, newShortId)])
+function addEffect(kind: EffectKind): void {
+  // A scene transition goes on the scene cut closest to the cursor, centred on it.
+  const cut = kind === 'transition' ? nearestSceneCut(project.value.scenes, player.currentTime) : null
+  const start = cut === null ? player.currentTime : cut - describeEffect(kind).defaultDuration / 2
+  editor.addEffects([createEffect(kind, start, videoDuration.value, newShortId)])
+}
+
+/** An effect at the start or at the end of the exported part of the clip. */
+function addAtEdge(kind: EffectKind, edge: 'start' | 'end', settings: Partial<Effect> = {}): void {
+  const duration = describeEffect(kind).defaultDuration
+  const start = edge === 'start' ? editor.trim.start : editor.trim.end - duration
+  editor.addEffects([{ ...createEffect(kind, start, videoDuration.value, newShortId), ...settings } as Effect])
 }
 
 function addTransitions(): void {
   editor.addEffects(
     transitionsAtSceneCuts(
-      transitionKind.value,
+      transitionChoice.value,
       project.value.scenes,
       project.value.effects,
       project.value.source.duration_seconds,
@@ -60,28 +76,40 @@ function selectAndSeek(effectId: string, startSeconds: number): void {
         :key="description.kind"
         type="button"
         class="catalog-item"
-        :title="description.hint"
+        :title="isAvailable(description.kind) ? description.hint : 'Il faut au moins deux scènes : coupe d’abord le clip en scènes.'"
+        :disabled="!isAvailable(description.kind)"
         @click="addEffect(description.kind)"
       >
         <i :class="description.icon" />
         <span>{{ description.label }}</span>
       </button>
     </div>
-    <Button label="Zap d'arrivée au début de la vidéo" icon="pi pi-bolt" size="small" class="full-width" @click="addZapAtStart" />
+    <div class="edge-buttons">
+      <Button label="Zap d'arrivée" icon="pi pi-bolt" size="small" v-tooltip.top="'Au début de la vidéo'" @click="addAtEdge('zap', 'start')" />
+      <Button
+        label="Ouverture au noir"
+        icon="pi pi-sign-in"
+        size="small"
+        severity="secondary"
+        v-tooltip.top="'Au début de la vidéo'"
+        @click="addAtEdge('fade', 'start', { mode: 'fade_in' })"
+      />
+      <Button
+        label="Fondu au noir"
+        icon="pi pi-sign-out"
+        size="small"
+        severity="secondary"
+        v-tooltip.top="'À la fin de la vidéo'"
+        @click="addAtEdge('fade', 'end', { mode: 'fade_out' })"
+      />
+    </div>
 
     <h3 class="section-title">Transitions entre les scènes</h3>
     <p v-if="sceneCutCount === 0" class="muted small">Le clip n'a qu'une scène : coupe-le d'abord en scènes.</p>
     <template v-else>
-      <SelectButton
-        v-model="transitionKind"
-        :options="TRANSITION_OPTIONS"
-        option-label="label"
-        option-value="value"
-        :allow-empty="false"
-        size="small"
-      />
+      <ChoiceField v-model="transitionChoice" label="Transition" :options="TRANSITION_LABELS" />
       <Button
-        :label="`Ajouter aux ${sceneCutCount} changements de scène`"
+        :label="sceneCutCount === 1 ? 'Ajouter au changement de scène' : `Ajouter aux ${sceneCutCount} changements de scène`"
         icon="pi pi-arrows-h"
         size="small"
         severity="secondary"
@@ -153,8 +181,19 @@ function selectAndSeek(effectId: string, startSeconds: number): void {
   text-align: left;
 }
 
-.catalog-item:hover {
+.catalog-item:hover:not(:disabled) {
   border-color: var(--twitch-purple);
+}
+
+.catalog-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.edge-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
 }
 
 .full-width {

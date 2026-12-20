@@ -31,9 +31,9 @@ describe('effects', () => {
 
   it('adds one transition per scene cut, and not twice', () => {
     const scenes = [scene(0, 3), scene(3, 7), scene(7, 10)]
-    const fades = transitionsAtSceneCuts('fade', scenes, [], 10, newId)
+    const fades = transitionsAtSceneCuts('fade_black', scenes, [], 10, newId)
     expect(fades.map((fade) => fade.start_seconds)).toEqual([2.6, 6.6])
-    expect(transitionsAtSceneCuts('fade', scenes, fades, 10, newId)).toEqual([])
+    expect(transitionsAtSceneCuts('fade_black', scenes, fades, 10, newId)).toEqual([])
   })
 
   it('gives the speed of the effect playing at a time', () => {
@@ -55,8 +55,8 @@ describe('effect curves (same as the export)', () => {
   it('fades a flash out and dips a fade at its middle', () => {
     expect(flashWeightAt(1, 0.4, 0)).toBe(1)
     expect(flashWeightAt(1, 0.4, 0.4)).toBe(0)
-    expect(fadeWeightAt(1, 0.5)).toBe(1)
-    expect(fadeWeightAt(1, 0)).toBe(0)
+    expect(fadeWeightAt('dip', 1, 0.5)).toBe(1)
+    expect(fadeWeightAt('dip', 1, 0)).toBe(0)
   })
 
   it('clears the zap static before the colour glitches', () => {

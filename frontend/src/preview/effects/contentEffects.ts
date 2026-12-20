@@ -44,7 +44,8 @@ export function drawContentEffects(
   }
 }
 
-function drawZoom(
+/** Zooms into the effect's region of the picture already drawn; `t` is the time since its start. */
+export function drawZoom(
   context: CanvasRenderingContext2D,
   scratch: ScratchCanvas,
   effect: ZoomEffect,

@@ -5,12 +5,30 @@ from pathlib import Path
 
 from PIL import Image
 
-from ...domain.effects import Effect, SoundEffect, StickerEffect, TextEffect
+from ...domain.effects import Effect, InstantReplayEffect, SoundEffect, StickerEffect, TextEffect
 from ...domain.layout import VerticalLayout
 from ...storage.media_library import MediaLibrary, MediaNotFoundError
 from ..text_box import TextBoxRenderer, TextBoxStyle
 
 TEXT_MAXIMUM_WIDTH_RATIO = 0.92
+REPLAY_LABEL_TEXT = "REPLAY"
+REPLAY_LABEL_STYLE = TextBoxStyle(
+    font_family="Inter Black",
+    font_size=72,
+    text_color="#FFFFFF",
+    show_background=True,
+    background_color="#EB0400",
+    background_opacity=0.95,
+)
+
+# Effects that show a picture made from their settings.
+PictureEffect = TextEffect | StickerEffect | InstantReplayEffect
+
+
+def has_picture(effect: Effect) -> bool:
+    if isinstance(effect, InstantReplayEffect):
+        return effect.show_label
+    return isinstance(effect, TextEffect | StickerEffect)
 
 
 @dataclass
@@ -25,8 +43,10 @@ class EffectAssetPreparer:
         self._text_boxes = TextBoxRenderer(fonts_dir)
         self._media = media
 
-    def image_for(self, effect: TextEffect | StickerEffect, layout: VerticalLayout) -> Image.Image:
-        """The picture shown by a text or sticker effect, at its final size in the video."""
+    def image_for(self, effect: PictureEffect, layout: VerticalLayout) -> Image.Image:
+        """The picture shown by a text, sticker or replay effect, at its final size in the video."""
+        if isinstance(effect, InstantReplayEffect):
+            return self._text_boxes.render(REPLAY_LABEL_TEXT, REPLAY_LABEL_STYLE, layout.canvas_width)
         if isinstance(effect, TextEffect):
             style = TextBoxStyle(
                 font_family=effect.font_family,
@@ -55,7 +75,7 @@ class EffectAssetPreparer:
         prepared = PreparedEffectAssets()
         for effect in effects:
             try:
-                if isinstance(effect, TextEffect | StickerEffect):
+                if has_picture(effect):
                     path = work_dir / f"effect_{effect.id}.png"
                     self.image_for(effect, layout).save(path)
                     prepared.images[effect.id] = path

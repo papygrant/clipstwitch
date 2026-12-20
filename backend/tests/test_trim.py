@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from pathlib import Path
 
-from clipstwitch.domain.effects import FlashEffect, ZoomEffect
+from clipstwitch.domain.effects import FlashEffect, FreezeFrameEffect, ZoomEffect
 from clipstwitch.domain.geometry import NormalizedRect
 from clipstwitch.domain.project import ClipTrim, Project, Scene, SceneLayout
 from clipstwitch.domain.trim import trimmed_timeline
@@ -59,6 +59,16 @@ def test_effects_are_cut_to_the_trim_and_shifted():
     assert len(timeline.effects) == 1
     assert timeline.effects[0].start_seconds == 0
     assert timeline.effects[0].duration_seconds == 1
+
+
+def test_a_freeze_frame_inside_the_trim_keeps_its_whole_pause():
+    effects = [
+        FreezeFrameEffect(start_seconds=7.5, duration_seconds=2),  # pause longer than what is left
+        FreezeFrameEffect(start_seconds=1, duration_seconds=1),  # before the trim: dropped
+    ]
+    timeline = trimmed_timeline(make_project(ClipTrim(start_seconds=3, end_seconds=8), effects))
+
+    assert [(effect.start_seconds, effect.duration_seconds) for effect in timeline.effects] == [(4.5, 2)]
 
 
 def test_a_trim_too_short_or_past_the_end_is_kept_valid():

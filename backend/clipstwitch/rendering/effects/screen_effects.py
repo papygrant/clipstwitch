@@ -1,4 +1,4 @@
-"""Effects on the whole picture, banner included: flash, fade (dip) and zap.
+"""Effects on the whole picture, banner included: flash, fades and zap.
 
 Each one mixes the picture with something else (a colour, TV static) with a weight that changes
 over the effect. ``T`` is the time since the start of the effect. The preview uses the same
@@ -7,7 +7,7 @@ weights: frontend/src/preview/effects/screenEffects.ts.
 
 from collections.abc import Callable
 
-from ...domain.effects import Effect, FadeEffect, FlashEffect, ZapEffect
+from ...domain.effects import Effect, FadeEffect, FadeMode, FlashEffect, ZapEffect
 from .context import EffectRenderContext
 from .windowing import apply_in_window
 
@@ -38,10 +38,17 @@ def flash(effect: FlashEffect, context: EffectRenderContext, window: str) -> str
     return _mix_with(context, _as_yuv(context, window), layer, weight)
 
 
+# Weight of the fade colour, by mode, for an effect lasting ``d`` seconds.
+FADE_WEIGHTS: dict[FadeMode, Callable[[str], str]] = {
+    FadeMode.DIP: lambda d: f"max(0,1-abs(2*T/{d}-1))",  # to the colour at the middle, then back
+    FadeMode.FADE_IN: lambda d: f"max(0,1-T/{d})",  # from the colour to the picture
+    FadeMode.FADE_OUT: lambda d: f"min(1,T/{d})",  # from the picture to the colour
+}
+
+
 def fade(effect: FadeEffect, context: EffectRenderContext, window: str) -> str:
-    """The picture fades to the colour until the middle of the effect, then comes back."""
     layer = _color_layer(context, effect.color, effect.duration_seconds)
-    weight = f"max(0,1-abs(2*T/{effect.duration_seconds:.3f}-1))"
+    weight = FADE_WEIGHTS[effect.mode](f"{effect.duration_seconds:.3f}")
     return _mix_with(context, _as_yuv(context, window), layer, weight)
 
 

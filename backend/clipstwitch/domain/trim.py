@@ -52,6 +52,11 @@ def _shift_scenes(scenes: list[Scene], start: float, end: float) -> list[Scene]:
 def _shift_effects(effects: list[Effect], start: float, end: float) -> list[Effect]:
     shifted: list[Effect] = []
     for effect in effects:
+        if not effect.occupies_source_time:
+            # A freeze frame stays whole, as long as its moment is exported.
+            if start <= effect.start_seconds < end:
+                shifted.append(effect.model_copy(update={"start_seconds": effect.start_seconds - start}))
+            continue
         visible_start = max(effect.start_seconds, start)
         visible_end = min(effect.end_seconds, end)
         if visible_end - visible_start <= 0.05:

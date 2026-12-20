@@ -106,12 +106,18 @@ npm run dev
    sa taille et ses couleurs. « Revoir l'intro » et « Revoir la fin » rejouent le passage.
 4. **Effets** : place le curseur au bon moment, puis choisis un effet dans l'onglet *Effets* :
    zap (changement de chaîne télé), zoom (sur le jeu, la cam ou toute l'image, d'un coup ou
-   progressif), tremblement, flash, fondu, filtre couleur (noir et blanc, vintage…), texte animé
-   (pop, glisse, fondu), sticker (ton image), son (ton bruitage) et ralenti / accéléré (le son
-   suit). Chaque effet se règle dans la liste, et se déplace en le faisant glisser sur sa piste
-   de la timeline. Le bouton **« Zap d'arrivée »** ajoute un zap au tout début, et
-   **« Transitions entre les scènes »** pose un fondu, un flash ou un zap à chaque changement de
-   scène. Tes stickers et sons importés restent disponibles pour tous tes clips.
+   progressif), tremblement, flash, fondu (ouverture, fermeture ou passage, au noir, au blanc ou
+   à la couleur de ton choix), transition de scène (fondu enchaîné ou glissement), filtre couleur
+   (noir et blanc, vintage…), texte animé (pop, glisse, fondu), sticker (ton image), son (ton
+   bruitage), ralenti / accéléré (le son suit), arrêt sur image (l'image se fige avec un zoom
+   lent), moment dramatique (ralenti + noir et blanc + zoom) et instant replay (retour en arrière
+   rapide, puis le passage rejoue au ralenti avec « REPLAY »). L'arrêt sur image, le ralenti et
+   le replay allongent la vidéo. Chaque effet se règle dans la liste, et se déplace en le faisant
+   glisser sur sa piste de la timeline. Les boutons **« Zap d'arrivée »**, **« Ouverture au
+   noir »** et **« Fondu au noir »** posent l'effet au tout début ou à la toute fin, et
+   **« Transitions entre les scènes »** pose un fondu enchaîné, un glissement, un fondu au noir
+   ou au blanc, un flash ou un zap à chaque changement de scène. Tes stickers et sons importés
+   restent disponibles pour tous tes clips.
 5. **Son** : « Volume égalisé » met toutes tes vidéos au même niveau (−14 LUFS, celui des
    plateformes). Choisis ou importe une **musique de fond** : elle tourne en boucle, à son propre
    volume, et baisse toute seule quand tu parles.
@@ -167,6 +173,8 @@ backend/                       Serveur Python (FastAPI)
     domain/                    Le métier, sans aucune dépendance technique
       project.py               Projet, scènes, captures en plus, textes, rognage, son (Pydantic)
       trim.py                  Rognage : scènes et effets coupés et décalés pour l'export
+      scene_transitions.py     Sur quel changement de scène tombe chaque transition, et sa durée
+      playback_timeline.py     Ordre de lecture final : ralentis, arrêts sur image, replays
       extra_captures.py        Placement d'une capture en plus sur la vidéo verticale
       layout.py                Géométrie de la vidéo verticale + zones des plateformes
       geometry.py              Rectangles normalisés (0..1), ajustement des proportions
@@ -174,11 +182,12 @@ backend/                       Serveur Python (FastAPI)
       frames.py                Cadres décoratifs (étirement « 9-slice »)
       preferences.py           Dossiers d'enregistrement
       templates.py             Modèles réutilisables : enregistrer et appliquer des réglages
-      effects.py               Effets placés sur la timeline (un type par effet), ralenti/accéléré
+      effects.py               Effets placés sur la timeline (un type par effet), effets composés
       media.py                 Stickers et sons importés
     analysis/                  Détection automatique : visages, changements de scène, cadrage cam
     rendering/                 Export : graphe FFmpeg, bandeau + cadre (overlay), encodeurs
-      effects/                 Un module par famille d'effets (image, écran, texte/sticker, son, vitesse)
+      effects/                 Un module par famille d'effets (image, écran, transitions de scène,
+                               texte/sticker, son, déroulé du temps)
     media/                     Lecture vidéo (ffprobe, OpenCV), téléchargement par lien, noms de fichiers
     storage/                   Sauvegarde des projets, des réglages et des cadres importés
     jobs/                      Tâches longues en arrière-plan avec progression
@@ -212,7 +221,9 @@ packaging/windows/             Fabrication de l'installateur ClipsTwitch-Setup.e
    résolution de la vidéo.
 4. **L'aperçu et l'export partagent les mêmes règles** (`geometry.py` ↔ `geometry.ts`,
    `extra_captures.py` ↔ `extraCaptures.ts`, `ClipTrim.bounds` ↔ `trim.ts`, horaires des textes
-   ↔ `textCards.ts`, `layout.py` fourni à l'interface par l'API). Si tu modifies l'une, modifie
+   ↔ `textCards.ts`, courbes des effets ↔ `effectCurves.ts`, `scene_transitions.py` ↔
+   `sceneTransitions.ts`, `playback_timeline.py` ↔ `timeEffects.ts`, `expand_effects` ↔
+   `expandEffects`, `layout.py` fourni à l'interface par l'API). Si tu modifies l'une, modifie
    l'autre.
 5. **L'export ne connaît que la partie gardée.** `domain/trim.py` coupe et décale scènes et effets ;
    FFmpeg lit la source à partir du début du rognage (`-ss`). Le graphe de filtres travaille donc
@@ -232,7 +243,10 @@ packaging/windows/             Fabrication de l'installateur ClipsTwitch-Setup.e
 | Ajuster les zones TikTok/Reels/Shorts | `PLATFORM_SAFE_ZONES` dans `domain/layout.py` |
 | Un autre détecteur de cam | Une classe avec `detect()` dans `analysis/face_detection.py`, branchée dans `create_face_detector` |
 | Un réglage de style (ex. contour du bandeau) | Le champ dans `domain/project.py` + `types.ts`, l'utiliser dans `rendering/` et `preview/`, le contrôle dans `components/editor/` |
-| Un nouvel effet | Sa classe dans `domain/effects.py` (ajoutée à `Effect`), son filtre FFmpeg dans le module de sa famille sous `rendering/effects/`, son type dans `types.ts`, sa description dans `EFFECT_CATALOG` (`domain/effects.ts`), son aperçu dans `preview/effects/` et ses réglages dans `components/editor/effects/` |
+| Un nouvel effet | Sa classe dans `domain/effects.py` (ajoutée à `Effect`), son filtre FFmpeg dans le module de sa famille sous `rendering/effects/`, son type dans `types.ts`, sa description dans `EFFECT_CATALOG` (`domain/effects.ts`), son aperçu dans `preview/effects/` et ses réglages dans `components/editor/effects/` (enregistrés dans `SETTINGS_BY_KIND` d'`EffectEditor.vue`) |
+| Un effet fait d'autres effets (comme le moment dramatique) | Sa classe dans `domain/effects.py`, puis ses effets de base dans `expand_effects` et `expandEffects` : le reste de l'export et de l'aperçu n'a rien à savoir |
+| Un effet qui change le déroulé du temps (comme le replay) | Son segment dans `domain/playback_timeline.py`, ses filtres dans `rendering/effects/playback_timeline.py`, et sa lecture dans l'aperçu dans `composables/useTimeEffectsPlayback.ts` |
+| Un nouveau style de transition de scène | Une valeur de `TransitionStyle` (Python et `types.ts`), son nom `xfade` dans `XFADE_TRANSITIONS` et son dessin dans `drawSceneTransition` (`preview/verticalFrameRenderer.ts`) |
 | Un réglage de plus dans les modèles | Le champ dans `LayoutTemplate` et `TemplatePart` (`domain/templates.py`), son libellé dans `TemplatePanel.vue` |
 | Une nouvelle tâche longue (ex. publication sur TikTok) | Un module dédié (ex. `publishing/`) derrière une interface, une méthode `start_…` dans un service, une route dans `api/`, un `JobKind` |
 | Un autre texte affiché quelques secondes | Une classe qui hérite de `TextCard` (`domain/project.py`), dessinée par `TextCardRenderer`, ajoutée aux `OverlayImage` dans `render_pipeline.py` avec ses horaires, et son horaire d'aperçu dans `domain/textCards.ts` |

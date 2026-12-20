@@ -5,13 +5,13 @@ from clipstwitch.domain.effects import (
     SpeedEffect,
     ZapEffect,
     normalize_effects,
-    output_duration,
     speed_segments,
 )
 from clipstwitch.domain.geometry import NormalizedRect
 from clipstwitch.domain.layout import CLASSIC_LAYOUT
+from clipstwitch.domain.playback_timeline import output_duration
 from clipstwitch.domain.project import Scene, SceneLayout, SourceVideo
-from clipstwitch.rendering.effects.speed_ramp import atempo_chain
+from clipstwitch.rendering.effects.playback_timeline import atempo_chain
 from clipstwitch.rendering.filter_graph import OverlayInputs, build_filter_graph
 
 SOURCE = SourceVideo(
