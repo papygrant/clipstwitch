@@ -11,10 +11,12 @@ from .rendering.overlay_composer import OverlayComposer
 from .rendering.render_pipeline import VerticalVideoRenderer
 from .services.preferences_service import PreferencesService
 from .services.project_service import ProjectService
+from .services.template_service import TemplateService
 from .settings import Settings
 from .storage.frame_library import FrameLibrary
 from .storage.preferences_repository import PreferencesRepository
 from .storage.project_repository import ProjectRepository
+from .storage.template_repository import TemplateRepository
 from .transcription.faster_whisper_transcriber import FasterWhisperTranscriber
 
 
@@ -24,6 +26,7 @@ class Container:
     jobs: JobManager
     preferences: PreferencesService
     projects: ProjectService
+    templates: TemplateService
     frames: FrameLibrary
     overlay_composer: OverlayComposer
     intro_text_renderer: IntroTextRenderer
@@ -62,6 +65,7 @@ def build_container(settings: Settings) -> Container:
         jobs=jobs,
         preferences=preferences,
         projects=projects,
+        templates=TemplateService(TemplateRepository(settings.templates_file), repository),
         frames=frames,
         overlay_composer=overlay_composer,
         intro_text_renderer=IntroTextRenderer(settings.fonts_dir),

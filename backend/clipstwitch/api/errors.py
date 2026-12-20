@@ -5,11 +5,16 @@ from fastapi.responses import JSONResponse
 
 from ..media.probe import MediaProbeError
 from ..storage.project_repository import ProjectNotFoundError
+from ..storage.template_repository import TemplateNotFoundError
 
 
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ProjectNotFoundError)
     async def project_not_found(_: Request, error: ProjectNotFoundError) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"detail": str(error)})
+
+    @app.exception_handler(TemplateNotFoundError)
+    async def template_not_found(_: Request, error: TemplateNotFoundError) -> JSONResponse:
         return JSONResponse(status_code=404, content={"detail": str(error)})
 
     @app.exception_handler(FileNotFoundError)

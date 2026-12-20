@@ -49,6 +49,10 @@ class Settings(BaseSettings):
         return self.workspace_dir / "preferences.json"
 
     @property
+    def templates_file(self) -> Path:
+        return self.workspace_dir / "templates.json"
+
+    @property
     def user_frames_dir(self) -> Path:
         return self.workspace_dir / "frames"
 

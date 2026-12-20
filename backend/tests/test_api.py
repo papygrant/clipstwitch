@@ -15,10 +15,12 @@ from clipstwitch.rendering.overlay_composer import OverlayComposer
 from clipstwitch.rendering.render_pipeline import VerticalVideoRenderer
 from clipstwitch.services.preferences_service import PreferencesService
 from clipstwitch.services.project_service import ProjectService
+from clipstwitch.services.template_service import TemplateService
 from clipstwitch.settings import Settings
 from clipstwitch.storage.frame_library import FrameLibrary
 from clipstwitch.storage.preferences_repository import PreferencesRepository
 from clipstwitch.storage.project_repository import ProjectRepository
+from clipstwitch.storage.template_repository import TemplateRepository
 from clipstwitch.transcription.transcriber import TranscribedWord
 
 from .fakes import BrightSquareFaceDetector, CopyingClipDownloader, ScriptedTranscriber
@@ -43,8 +45,9 @@ def client(tmp_path, moving_square_video):
     renderer = VerticalVideoRenderer(
         settings.fonts_dir, overlay_composer, settings.ffmpeg_binary, settings.video_encoder
     )
+    project_repository = ProjectRepository(settings.projects_dir)
     projects = ProjectService(
-        repository=ProjectRepository(settings.projects_dir),
+        repository=project_repository,
         preferences=preferences,
         jobs=jobs,
         scene_analyzer_factory=lambda: SceneAnalyzer(BrightSquareFaceDetector()),
@@ -60,6 +63,7 @@ def client(tmp_path, moving_square_video):
         jobs=jobs,
         preferences=preferences,
         projects=projects,
+        templates=TemplateService(TemplateRepository(settings.templates_file), project_repository),
         frames=frames,
         overlay_composer=overlay_composer,
         intro_text_renderer=IntroTextRenderer(settings.fonts_dir),
@@ -146,3 +150,47 @@ def test_the_built_interface_is_served_with_the_api(client):
     assert client.get("/assets/app.js").text == "console.log('ok')"
     assert client.get("/assets/fonts/Inter-Black.ttf").status_code == 200
     assert client.get("/api/inconnu").status_code == 404
+
+
+def test_a_saved_template_is_reused_on_another_clip(client, moving_square_video):
+    def upload() -> dict:
+        with moving_square_video.open("rb") as video:
+            return client.post("/api/projects", files={"video": ("clip.mp4", video, "video/mp4")}).json()
+
+    first_clip, second_clip = upload(), upload()
+    wait_for_job(client, client.post(f"/api/projects/{first_clip['id']}/analysis").json())
+    first_clip = client.patch(
+        f"/api/projects/{first_clip['id']}",
+        json={
+            "branding": {"channel_name": "autre_chaine"},
+            "intro_text": {"enabled": True, "text": "Clutch !"},
+        },
+    ).json()
+
+    template = client.post(
+        "/api/templates",
+        json={
+            "name": "Scène Minecraft",
+            "project_id": first_clip["id"],
+            "parts": {"subtitle_style": False},
+        },
+    ).json()
+    assert template["subtitle_style"] is None
+    assert [listed["name"] for listed in client.get("/api/templates").json()] == ["Scène Minecraft"]
+
+    applied = client.post(
+        f"/api/templates/{template['id']}/applications", json={"project_id": second_clip["id"]}
+    ).json()
+    assert applied["branding"]["channel_name"] == "autre_chaine"
+    assert applied["intro_text"]["text"] == "Clutch !"
+    assert applied["scenes"][0]["layout"] == first_clip["scenes"][0]["layout"]
+    assert applied["scenes"][0]["cam_crop"] == pytest.approx(first_clip["scenes"][0]["cam_crop"])
+    assert (
+        client.get(f"/api/projects/{second_clip['id']}").json()["branding"]["channel_name"] == "autre_chaine"
+    )
+
+    renamed = client.patch(f"/api/templates/{template['id']}", json={"name": "Minecraft"}).json()
+    assert renamed["name"] == "Minecraft"
+    assert client.delete(f"/api/templates/{template['id']}").status_code == 204
+    assert client.get("/api/templates").json() == []
+    assert client.delete(f"/api/templates/{template['id']}").status_code == 404
