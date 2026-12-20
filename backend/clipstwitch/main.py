@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from .api import frames, jobs, layouts, preferences, projects
+from .api import frames, jobs, layouts, preferences, projects, templates
 from .api.errors import register_error_handlers
 from .api.frontend import mount_frontend
 from .container import Container, build_container
@@ -33,7 +33,14 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         allow_headers=["*"],
     )
     register_error_handlers(app)
-    for router in (projects.router, jobs.router, layouts.router, frames.router, preferences.router):
+    for router in (
+        projects.router,
+        jobs.router,
+        layouts.router,
+        frames.router,
+        preferences.router,
+        templates.router,
+    ):
         app.include_router(router)
     app.mount("/assets/fonts", StaticFiles(directory=settings.fonts_dir), name="fonts")
     mount_frontend(app, settings.frontend_dist_dir)  # last: it answers every other path

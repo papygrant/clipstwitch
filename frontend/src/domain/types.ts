@@ -126,6 +126,30 @@ export type ProjectEdit = Partial<
   >
 >
 
+/** Where the cam and the game are taken from, as saved in a template. */
+export interface CropPlacement {
+  layout: SceneLayout
+  cam_crop: NormalizedRect | null
+  game_crop: NormalizedRect
+}
+
+/** A saved set of settings reused on later clips. A part set to null was not saved. */
+export interface LayoutTemplate {
+  id: string
+  name: string
+  created_at: string
+  layout_id: string
+  crop_placement: CropPlacement | null
+  branding: BrandingStyle | null
+  frame: FrameStyle | null
+  intro_text: IntroText | null
+  subtitle_style: SubtitleStyle | null
+}
+
+export type TemplatePartName = 'crop_placement' | 'branding' | 'frame' | 'intro_text' | 'subtitle_style'
+
+export type TemplateParts = Record<TemplatePartName, boolean>
+
 export interface VerticalLayout {
   id: string
   label: string

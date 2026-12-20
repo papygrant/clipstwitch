@@ -25,6 +25,7 @@ import BrandingPanel from '@/components/editor/BrandingPanel.vue'
 import FramePanel from '@/components/editor/FramePanel.vue'
 import IntroTextPanel from '@/components/editor/IntroTextPanel.vue'
 import ExportPanel from '@/components/editor/ExportPanel.vue'
+import TemplatePanel from '@/components/editor/TemplatePanel.vue'
 
 const props = defineProps<{ projectId: string }>()
 const route = useRoute()
@@ -125,6 +126,7 @@ onBeforeUnmount(() => {
             <Tab value="subtitles">Sous-titres</Tab>
             <Tab value="intro">Intro</Tab>
             <Tab value="branding">Habillage</Tab>
+            <Tab value="templates">Modèles</Tab>
             <Tab value="export">Export</Tab>
           </TabList>
           <TabPanels>
@@ -137,6 +139,7 @@ onBeforeUnmount(() => {
               <h3 class="section-title">Cadre</h3>
               <FramePanel />
             </TabPanel>
+            <TabPanel value="templates"><TemplatePanel /></TabPanel>
             <TabPanel value="export"><ExportPanel /></TabPanel>
           </TabPanels>
         </Tabs>

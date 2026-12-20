@@ -103,7 +103,12 @@ npm run dev
 5. **Habillage** : nom de la chaîne, logo Twitch et couleurs du bandeau ; cadre autour de la vidéo
    (à cocher), choix du visuel ou import de ton propre PNG (centre transparent : les coins gardent
    leur forme, les bords s'étirent).
-6. **Export** : **« Exporter la vidéo verticale »**. La vidéo est encodée sur la carte graphique
+6. **Modèles** : une fois un clip bien réglé, onglet *Modèles* → donne un nom (ex. « Cam en haut à
+   droite »), coche ce qu'il faut garder (cadres de capture, bandeau, cadre, intro, style des
+   sous-titres) puis **« Enregistrer le modèle »**. Sur un autre clip, **« Appliquer à ce clip »**
+   reprend tout d'un coup. Les cadres de capture sont pris dans la scène affichée et posés sur
+   toutes les scènes du clip ; relancer la détection automatique les remplace.
+7. **Export** : **« Exporter la vidéo verticale »**. La vidéo est encodée sur la carte graphique
    (NVENC) et enregistrée dans ton dossier de vidéos verticales.
 
 Dans l'aperçu, les zones hachurées en rouge sont celles que couvre l'interface de la plateforme choisie
@@ -154,6 +159,7 @@ backend/                       Serveur Python (FastAPI)
       scene_timeline.py        Règles de la timeline (tri, pas de trou, durée minimale)
       frames.py                Cadres décoratifs (étirement « 9-slice »)
       preferences.py           Dossiers d'enregistrement
+      templates.py             Modèles réutilisables : enregistrer et appliquer des réglages
     analysis/                  Détection automatique : visages, changements de scène, cadrage cam
     transcription/             Whisper → mots horodatés → sous-titres courts
     rendering/                 Export : graphe FFmpeg, sous-titres ASS, bandeau + cadre (overlay), encodeurs
@@ -204,6 +210,7 @@ packaging/windows/             Fabrication de l'installateur ClipsTwitch-Setup.e
 | Un autre détecteur de cam | Une classe avec `detect()` dans `analysis/face_detection.py`, branchée dans `create_face_detector` |
 | Un autre moteur de sous-titres | Une classe qui respecte `Transcriber`, branchée dans `container.py` |
 | Un réglage de style (ex. couleur de surlignage) | Le champ dans `domain/project.py` + `types.ts`, l'utiliser dans `rendering/` et `preview/`, le contrôle dans `components/editor/` |
+| Un réglage de plus dans les modèles | Le champ dans `LayoutTemplate` et `TemplatePart` (`domain/templates.py`), son libellé dans `TemplatePanel.vue` |
 | Une nouvelle tâche longue (ex. publication sur TikTok) | Un module dédié (ex. `publishing/`) derrière une interface, une méthode `start_…` dans un service, une route dans `api/`, un `JobKind` |
 | Un autre élément affiché quelques secondes (ex. texte de fin) | Un renderer d'image dans `rendering/` (comme `intro_text_renderer.py`), ajouté aux `OverlayImage` dans `render_pipeline.py` avec ses horaires |
 | Un nouvel onglet dans l'éditeur | Un composant dans `components/editor/` ajouté aux `Tabs` de `views/EditorView.vue` |

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { projectsApi } from '@/api/projectsApi'
+import { templatesApi } from '@/api/templatesApi'
 import { changeSceneLayout, findSceneIndexAt, removeScene, splitSceneAt } from '@/domain/timeline'
 import type {
   BrandingStyle,
@@ -122,6 +123,13 @@ export const useEditorStore = defineStore('editor', () => {
     markDirty('intro_text')
   }
 
+  /** Apply a saved template: the server changes the project, which is then taken as is. */
+  async function applyTemplate(templateId: string): Promise<void> {
+    if (!project.value) return
+    await flushSave()
+    project.value = await templatesApi.applyToProject(templateId, project.value.id)
+  }
+
   function rename(name: string): void {
     if (!project.value) return
     project.value.name = name
@@ -190,6 +198,7 @@ export const useEditorStore = defineStore('editor', () => {
     updateBranding,
     updateFrame,
     updateIntroText,
+    applyTemplate,
     rename,
     flushSave,
   }
