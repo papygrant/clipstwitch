@@ -10,7 +10,7 @@ if not exist .venv (
 )
 call .venv\Scripts\activate.bat
 python -m pip install --upgrade pip || goto :error
-pip install -e ".[detection,transcription]" || goto :error
+pip install -e ".[detection]" || goto :error
 
 echo === Interface (Node.js) ===
 cd /d "%~dp0frontend"

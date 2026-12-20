@@ -76,15 +76,6 @@ function startScrubbing(event: PointerEvent): void {
         <span>{{ index + 1 }}</span>
       </div>
     </div>
-    <div class="track cues-track">
-      <div
-        v-for="cue in editor.project.subtitles"
-        :key="cue.id"
-        class="cue-block"
-        :style="{ left: percent(cue.start_seconds), width: percent(cue.end_seconds - cue.start_seconds) }"
-        :title="cue.text"
-      />
-    </div>
     <div
       v-if="editor.project.effects.length"
       class="track effects-track"
@@ -129,11 +120,6 @@ function startScrubbing(event: PointerEvent): void {
   height: 38px;
 }
 
-.cues-track {
-  height: 12px;
-  margin-top: 6px;
-}
-
 .scene-block {
   position: absolute;
   top: 0;
@@ -159,15 +145,6 @@ function startScrubbing(event: PointerEvent): void {
 .scene-block.active {
   outline: 2px solid #fff;
   outline-offset: -2px;
-}
-
-.cue-block {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  background: #00c8af;
-  border-radius: 3px;
-  border-right: 1px solid var(--twitch-dark);
 }
 
 .effects-track {

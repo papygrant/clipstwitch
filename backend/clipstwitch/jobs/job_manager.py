@@ -1,4 +1,4 @@
-"""Runs long tasks (analysis, transcription, export) in the background and tracks their progress."""
+"""Runs long tasks (import, analysis, export) in the background and tracks their progress."""
 
 import logging
 import threading
@@ -18,7 +18,6 @@ logger = logging.getLogger(__name__)
 class JobKind(StrEnum):
     IMPORT = "import"
     ANALYSIS = "analysis"
-    TRANSCRIPTION = "transcription"
     RENDER = "render"
 
 

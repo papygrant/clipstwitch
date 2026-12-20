@@ -36,24 +36,6 @@ export interface Scene {
   game_crop: NormalizedRect
 }
 
-export interface SubtitleCue {
-  id: string
-  start_seconds: number
-  end_seconds: number
-  text: string
-}
-
-export interface SubtitleStyle {
-  enabled: boolean
-  font_family: string
-  font_size: number
-  text_color: string
-  outline_color: string
-  outline_width: number
-  uppercase: boolean
-  vertical_offset: number
-}
-
 export interface BrandingStyle {
   enabled: boolean
   channel_name: string
@@ -230,8 +212,6 @@ export interface Project {
   exports: ExportedVideo[]
   layout_id: string
   scenes: Scene[]
-  subtitles: SubtitleCue[]
-  subtitle_style: SubtitleStyle
   branding: BrandingStyle
   frame: FrameStyle
   intro_text: IntroText
@@ -244,8 +224,6 @@ export type ProjectEdit = Partial<
     | 'name'
     | 'layout_id'
     | 'scenes'
-    | 'subtitles'
-    | 'subtitle_style'
     | 'branding'
     | 'frame'
     | 'intro_text'
@@ -270,10 +248,9 @@ export interface LayoutTemplate {
   branding: BrandingStyle | null
   frame: FrameStyle | null
   intro_text: IntroText | null
-  subtitle_style: SubtitleStyle | null
 }
 
-export type TemplatePartName = 'crop_placement' | 'branding' | 'frame' | 'intro_text' | 'subtitle_style'
+export type TemplatePartName = 'crop_placement' | 'branding' | 'frame' | 'intro_text'
 
 export type TemplateParts = Record<TemplatePartName, boolean>
 
@@ -286,7 +263,6 @@ export interface VerticalLayout {
   banner_slot: CanvasSlot
   game_slot: CanvasSlot
   single_slot: CanvasSlot
-  subtitle_center_y: number
 }
 
 export interface SafeZone {
@@ -298,7 +274,7 @@ export interface SafeZone {
   right: number
 }
 
-export type JobKind = 'import' | 'analysis' | 'transcription' | 'render'
+export type JobKind = 'import' | 'analysis' | 'render'
 export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed'
 
 export interface Job {

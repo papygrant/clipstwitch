@@ -1,5 +1,5 @@
-// Preview of the effects on the whole picture (flash, fade, zap), drawn over the banner and
-// subtitles. Export side: backend/clipstwitch/rendering/effects/screen_effects.py.
+// Preview of the effects on the whole picture (flash, fade, zap), drawn over the banner.
+// Export side: backend/clipstwitch/rendering/effects/screen_effects.py.
 import { isActiveAt } from '@/domain/effects'
 import { fadeWeightAt, flashWeightAt, zapWeightsAt } from '@/domain/effectCurves'
 import type { Effect, VerticalLayout } from '@/domain/types'

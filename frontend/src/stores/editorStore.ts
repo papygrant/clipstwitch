@@ -14,8 +14,6 @@ import type {
   ProjectEdit,
   Scene,
   SceneLayout,
-  SubtitleCue,
-  SubtitleStyle,
 } from '@/domain/types'
 import { useLayoutStore } from './layoutStore'
 
@@ -95,19 +93,7 @@ export const useEditorStore = defineStore('editor', () => {
     markDirty('scenes')
   }
 
-  // --- subtitles and branding ------------------------------------------------------
-
-  function setSubtitles(subtitles: SubtitleCue[]): void {
-    if (!project.value) return
-    project.value.subtitles = [...subtitles].sort((first, second) => first.start_seconds - second.start_seconds)
-    markDirty('subtitles')
-  }
-
-  function updateSubtitleStyle(changes: Partial<SubtitleStyle>): void {
-    if (!project.value) return
-    project.value.subtitle_style = { ...project.value.subtitle_style, ...changes }
-    markDirty('subtitle_style')
-  }
+  // --- branding, frame and intro ------------------------------------------------------
 
   function updateBranding(changes: Partial<BrandingStyle>): void {
     if (!project.value) return
@@ -235,8 +221,6 @@ export const useEditorStore = defineStore('editor', () => {
     setSceneLayout,
     splitAt,
     deleteScene,
-    setSubtitles,
-    updateSubtitleStyle,
     updateBranding,
     updateFrame,
     updateIntroText,

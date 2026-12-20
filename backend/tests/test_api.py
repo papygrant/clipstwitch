@@ -1,4 +1,4 @@
-"""End to end through the HTTP API: upload, analyse, transcribe, edit, export."""
+"""End to end through the HTTP API: upload, analyse, edit, export."""
 
 import time
 
@@ -10,9 +10,8 @@ from clipstwitch.container import ExternalTools, build_container
 from clipstwitch.domain.preferences import StoragePreferences
 from clipstwitch.main import create_app
 from clipstwitch.settings import Settings
-from clipstwitch.transcription.transcriber import TranscribedWord
 
-from .fakes import BrightSquareFaceDetector, CopyingClipDownloader, ScriptedTranscriber
+from .fakes import BrightSquareFaceDetector, CopyingClipDownloader
 
 
 @pytest.fixture
@@ -26,9 +25,6 @@ def client(tmp_path, moving_square_video):
     )
     tools = ExternalTools(
         scene_analyzer_factory=lambda: SceneAnalyzer(BrightSquareFaceDetector()),
-        transcriber=ScriptedTranscriber(
-            [TranscribedWord(0.5, 1.0, "Salut"), TranscribedWord(1.0, 1.5, "le chat !")]
-        ),
         clip_downloader=CopyingClipDownloader(moving_square_video),
         default_folders=StoragePreferences(
             sources_dir=tmp_path / "horizontal", exports_dir=tmp_path / "vertical"
@@ -57,10 +53,8 @@ def test_full_editing_flow(client, moving_square_video):
     assert project["name"] == "mon clip" and len(project["scenes"]) == 1
 
     wait_for_job(client, client.post(f"/api/projects/{project['id']}/analysis").json())
-    wait_for_job(client, client.post(f"/api/projects/{project['id']}/transcription").json())
     project = client.get(f"/api/projects/{project['id']}").json()
     assert len(project["scenes"]) == 2
-    assert [cue["text"] for cue in project["subtitles"]] == ["Salut le chat !"]
 
     intro = {**project["intro_text"], "enabled": True, "text": "Le boss final !", "duration_seconds": 1.5}
     edited = client.patch(
@@ -139,10 +133,10 @@ def test_a_saved_template_is_reused_on_another_clip(client, moving_square_video)
         json={
             "name": "Scène Minecraft",
             "project_id": first_clip["id"],
-            "parts": {"subtitle_style": False},
+            "parts": {"frame": False},
         },
     ).json()
-    assert template["subtitle_style"] is None
+    assert template["frame"] is None
     assert [listed["name"] for listed in client.get("/api/templates").json()] == ["Scène Minecraft"]
 
     applied = client.post(

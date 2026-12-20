@@ -55,25 +55,6 @@ class Scene(BaseModel):
         return self.end_seconds - self.start_seconds
 
 
-class SubtitleCue(BaseModel):
-    id: str = Field(default_factory=new_id)
-    start_seconds: float = Field(ge=0)
-    end_seconds: float = Field(gt=0)
-    text: str
-
-
-class SubtitleStyle(BaseModel):
-    enabled: bool = True
-    font_family: str = "Inter Black"
-    font_size: int = Field(default=76, ge=20, le=200)
-    text_color: str = TWITCH_WHITE
-    outline_color: str = TWITCH_BLACK
-    outline_width: int = Field(default=6, ge=0, le=20)
-    uppercase: bool = True
-    # Offset from the layout's default subtitle position, in output pixels.
-    vertical_offset: int = 0
-
-
 class BrandingStyle(BaseModel):
     """The channel band between the cam and the game: [Twitch logo] channel_name."""
 
@@ -135,8 +116,6 @@ class Project(BaseModel):
     exports: list[ExportedVideo] = Field(default_factory=list)
     layout_id: str = DEFAULT_LAYOUT_ID
     scenes: list[Scene] = Field(default_factory=list)
-    subtitles: list[SubtitleCue] = Field(default_factory=list)
-    subtitle_style: SubtitleStyle = Field(default_factory=SubtitleStyle)
     branding: BrandingStyle = Field(default_factory=BrandingStyle)
     frame: FrameStyle = Field(default_factory=FrameStyle)
     intro_text: IntroText = Field(default_factory=IntroText)
@@ -149,8 +128,6 @@ class ProjectEdit(BaseModel):
     name: str | None = None
     layout_id: str | None = None
     scenes: list[Scene] | None = None
-    subtitles: list[SubtitleCue] | None = None
-    subtitle_style: SubtitleStyle | None = None
     branding: BrandingStyle | None = None
     frame: FrameStyle | None = None
     intro_text: IntroText | None = None

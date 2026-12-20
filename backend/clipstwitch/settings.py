@@ -33,11 +33,6 @@ class Settings(BaseSettings):
     # Hardware video encoder: "h264_nvenc" on NVIDIA GPUs, "libx264" everywhere else.
     video_encoder: str = "h264_nvenc"
 
-    # Whisper model size: tiny, base, small, medium, large-v3, large-v3-turbo...
-    whisper_model: str = "large-v3-turbo"
-    whisper_device: str = "auto"  # "cuda", "cpu" or "auto"
-    whisper_language: str | None = "fr"
-
     frontend_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
     @property

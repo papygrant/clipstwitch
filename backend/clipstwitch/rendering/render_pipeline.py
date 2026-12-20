@@ -1,7 +1,6 @@
 """Exports a project as a vertical MP4: prepares the overlays, builds the graph, runs FFmpeg."""
 
 import logging
-import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,7 +9,6 @@ from ..domain.effects import normalize_effects
 from ..domain.layout import get_layout
 from ..domain.project import Project
 from ..domain.scene_timeline import normalize_timeline
-from .ass_subtitles import build_ass_document
 from .effects.assets import EffectAssetPreparer, PreparedEffectAssets
 from .ffmpeg_runner import FfmpegError, run_ffmpeg
 from .filter_graph import FilterGraph, OverlayImage, OverlayInputs, build_filter_graph
@@ -24,8 +22,6 @@ ProgressCallback = Callable[[float, str], None]
 
 OVERLAY_FILENAME = "overlay.png"
 INTRO_TEXT_FILENAME = "intro.png"
-SUBTITLES_FILENAME = "subtitles.ass"
-FONTS_DIRNAME = "fonts"
 
 
 @dataclass(frozen=True)
@@ -111,16 +107,7 @@ class VerticalVideoRenderer:
                 )
             )
 
-        subtitles_filename = None
-        if project.subtitle_style.enabled and project.subtitles:
-            document = build_ass_document(project.subtitles, project.subtitle_style, layout)
-            (work_dir / SUBTITLES_FILENAME).write_text(document, encoding="utf-8")
-            shutil.copytree(self._fonts_dir, work_dir / FONTS_DIRNAME, dirs_exist_ok=True)
-            subtitles_filename = SUBTITLES_FILENAME
-
-        return OverlayInputs(
-            images=images, subtitles_filename=subtitles_filename, fonts_dirname=FONTS_DIRNAME
-        )
+        return OverlayInputs(images=images)
 
     @staticmethod
     def _filter_graph(

@@ -3,7 +3,7 @@
 Stages, in order:
 1. each scene is trimmed, then cropped into the layout's slots over a blurred background;
 2. the scenes are joined, then the content effects (zoom, shake, colour filters) are applied;
-3. the full-canvas images (banner and frame, intro text) and the subtitles are drawn on top;
+3. the full-canvas images (banner and frame, intro text) are drawn on top;
 4. the screen effects (flash, fade, zap), then the animated texts and stickers;
 5. the sound effects are mixed in, and slow motion / fast forward change the pace last.
 """
@@ -44,8 +44,6 @@ class OverlayInputs:
     """What is drawn over the composed scenes."""
 
     images: list[OverlayImage] = field(default_factory=list)
-    subtitles_filename: str | None = None
-    fonts_dirname: str = "fonts"
 
 
 @dataclass(frozen=True)
@@ -103,7 +101,7 @@ def build_filter_graph(
 
 
 def _draw_overlay_images(overlays: OverlayInputs, video_label: str, context: EffectRenderContext) -> str:
-    """Banner, frame and intro text (full-canvas images), then the subtitles."""
+    """Banner, frame and intro text (full-canvas images)."""
     graph = context.graph
     for image in overlays.images:
         input_index = graph.add_input(
@@ -123,12 +121,6 @@ def _draw_overlay_images(overlays: OverlayInputs, video_label: str, context: Eff
         dressed = graph.new_label("dressed")
         graph.add_chain(f"[{video_label}][{image_label}]overlay={overlay_options}[{dressed}]")
         video_label = dressed
-    if overlays.subtitles_filename:
-        subtitled = graph.new_label("subtitled")
-        graph.add_chain(
-            f"[{video_label}]ass={overlays.subtitles_filename}:fontsdir={overlays.fonts_dirname}[{subtitled}]"
-        )
-        video_label = subtitled
     return video_label
 
 

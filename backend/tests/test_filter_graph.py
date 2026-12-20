@@ -9,7 +9,7 @@ SOURCE = SourceVideo(
 FULL = NormalizedRect(x=0, y=0, width=1, height=1)
 
 
-def test_each_scene_is_trimmed_composed_then_concatenated_under_banner_and_subtitles():
+def test_each_scene_is_trimmed_composed_then_concatenated_under_the_banner():
     scenes = [
         Scene(
             start_seconds=0,
@@ -20,9 +20,7 @@ def test_each_scene_is_trimmed_composed_then_concatenated_under_banner_and_subti
         ),
         Scene(start_seconds=4, end_seconds=10, layout=SceneLayout.SINGLE, game_crop=FULL),
     ]
-    overlays = OverlayInputs(
-        images=[OverlayImage("overlay.png")], subtitles_filename="subtitles.ass", fonts_dirname="fonts"
-    )
+    overlays = OverlayInputs(images=[OverlayImage("overlay.png")])
 
     graph = build_filter_graph(scenes, SOURCE, CLASSIC_LAYOUT, overlays).text
 
@@ -34,4 +32,3 @@ def test_each_scene_is_trimmed_composed_then_concatenated_under_banner_and_subti
     assert f"scale={CLASSIC_LAYOUT.cam_slot.width}:{CLASSIC_LAYOUT.cam_slot.height}" in graph
     assert "[scene0][scene1]concat=n=2" in graph
     assert "[composed][1:v]overlay=0:0:shortest=1[dressed0]" in graph
-    assert "ass=subtitles.ass:fontsdir=fonts" in graph

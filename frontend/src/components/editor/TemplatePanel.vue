@@ -15,7 +15,6 @@ const PART_LABELS: Record<TemplatePartName, string> = {
   branding: 'Bandeau de la chaîne',
   frame: 'Cadre autour de la vidéo',
   intro_text: "Texte d'intro",
-  subtitle_style: 'Style des sous-titres',
 }
 const PART_NAMES = Object.keys(PART_LABELS) as TemplatePartName[]
 
@@ -29,7 +28,6 @@ const partsToSave = reactive<TemplateParts>({
   branding: true,
   frame: true,
   intro_text: true,
-  subtitle_style: true,
 })
 const canSave = computed(
   () => newTemplateName.value.trim().length > 0 && PART_NAMES.some((part) => partsToSave[part]),

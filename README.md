@@ -11,10 +11,9 @@ TikTok, Instagram Reels et YouTube Shorts :
   bords de l'overlay, et **découpe le clip en scènes** quand la cam change de place ;
 - **texte d'intro** au début de la vidéo, qui s'efface au bout de quelques secondes (position,
   taille, durée, couleurs du texte et du fond au choix) ;
-- **sous-titres automatiques** avec Whisper (sur ta carte NVIDIA), modifiables mot par mot ;
 - **retouches manuelles** : déplacer les cadres de capture ou les redimensionner par n'importe lequel
   des 4 coins, couper ou supprimer une scène,
-  passer une scène en « plein cadre », changer le style des sous-titres et du bandeau ;
+  passer une scène en « plein cadre », changer le style du bandeau ;
 - **aperçu vertical en direct**, avec les zones masquées par l'interface de TikTok, Reels et Shorts ;
 - **import par lien** : colle simplement le lien d'un clip Twitch ;
 - **dossiers d'enregistrement au choix** pour les clips horizontaux et les vidéos verticales.
@@ -30,15 +29,14 @@ Tout tourne sur ton PC : aucune vidéo n'est envoyée sur Internet.
 1. Télécharge **`ClipsTwitch-Setup.exe`** dans la page
    [Releases](https://github.com/papygrant/clipstwitch/releases) du dépôt.
 2. Double-clique dessus. Pas besoin de droits administrateur, ni d'installer Python, Node.js ou
-   FFmpeg : tout est dedans, y compris les bibliothèques CUDA pour Whisper.
+   FFmpeg : tout est dedans.
 3. Lance **ClipsTwitch** depuis le menu Démarrer ou le raccourci du Bureau. Une fenêtre noire
    s'ouvre (le serveur), puis ton navigateur sur l'interface. Pour quitter, ferme la fenêtre noire.
 
 Si Windows affiche « Windows a protégé votre ordinateur », clique sur **Informations
 complémentaires → Exécuter quand même** : l'installateur n'est pas signé numériquement.
 
-L'installateur est gros (environ 1 à 1,5 Go) à cause des bibliothèques CUDA. Tes projets, réglages
-et modèles téléchargés sont rangés dans `%LOCALAPPDATA%\ClipsTwitch` et restent en place après une
+Tes projets, réglages, modèles de mise en page, stickers et sons sont rangés dans `%LOCALAPPDATA%\ClipsTwitch` et restent en place après une
 désinstallation ou une mise à jour. Pour mettre à jour, installe simplement la nouvelle version
 par-dessus.
 
@@ -56,10 +54,6 @@ par-dessus.
 Avec winget : `winget install Python.Python.3.12 OpenJS.NodeJS.LTS Gyan.FFmpeg Git.Git`
 (puis redémarrer le terminal).
 
-> Pas besoin d'installer CUDA à part : les bibliothèques CUDA utilisées par Whisper
-> (`nvidia-cublas-cu12`, `nvidia-cudnn-cu12`) sont installées par `pip` avec le reste, et l'outil les
-> trouve tout seul.
-
 #### Installer l'outil
 
 1. Récupère le code : `git clone https://github.com/papygrant/clipstwitch.git`
@@ -67,7 +61,7 @@ Avec winget : `winget install Python.Python.3.12 OpenJS.NodeJS.LTS Gyan.FFmpeg G
 
 L'installation crée un environnement Python dans `backend/.venv` et installe l'interface dans
 `frontend/node_modules`. Au premier usage, l'outil télécharge aussi le petit modèle de détection de
-visage (MediaPipe) et le modèle Whisper (~1,6 Go pour `large-v3-turbo`) dans `backend/models`.
+visage (MediaPipe) dans `backend/models`.
 
 ## 2. Lancer l'outil
 
@@ -95,12 +89,10 @@ npm run dev
    - La cam change de place ? Place la vidéo au bon instant et clique **« Couper la scène ici »**
      (raccourci **S**), puis recadre la nouvelle scène.
    - Pas de cam dans une scène, ou cam plein écran ? Choisis **« Plein cadre »**.
-3. **Sous-titres** : onglet *Sous-titres* → **« Générer avec Whisper »**, puis corrige les textes et
-   les temps. Taille, position, couleurs et majuscules se règlent au même endroit.
-4. **Intro** : coche « Texte d'intro », écris ton titre (Entrée pour aller à la ligne), puis règle
+3. **Intro** : coche « Texte d'intro », écris ton titre (Entrée pour aller à la ligne), puis règle
    sa durée, sa position (boutons En haut / Au milieu / En bas ou curseurs), sa taille et ses
    couleurs. « Revoir l'intro » remet la vidéo au début pour la prévisualiser.
-5. **Effets** : place le curseur au bon moment, puis choisis un effet dans l'onglet *Effets* :
+4. **Effets** : place le curseur au bon moment, puis choisis un effet dans l'onglet *Effets* :
    zap (changement de chaîne télé), zoom (sur le jeu, la cam ou toute l'image, d'un coup ou
    progressif), tremblement, flash, fondu, filtre couleur (noir et blanc, vintage…), texte animé
    (pop, glisse, fondu), sticker (ton image), son (ton bruitage) et ralenti / accéléré (le son
@@ -108,15 +100,16 @@ npm run dev
    de la timeline. Le bouton **« Zap d'arrivée »** ajoute un zap au tout début, et
    **« Transitions entre les scènes »** pose un fondu, un flash ou un zap à chaque changement de
    scène. Tes stickers et sons importés restent disponibles pour tous tes clips.
-6. **Habillage** : nom de la chaîne, logo Twitch et couleurs du bandeau ; cadre autour de la vidéo
+5. **Habillage** : nom de la chaîne, logo Twitch et couleurs du bandeau ; cadre autour de la vidéo
    (à cocher), choix du visuel ou import de ton propre PNG (centre transparent : les coins gardent
    leur forme, les bords s'étirent).
-7. **Modèles** : une fois un clip bien réglé, onglet *Modèles* → donne un nom (ex. « Cam en haut à
-   droite »), coche ce qu'il faut garder (cadres de capture, bandeau, cadre, intro, style des
-   sous-titres) puis **« Enregistrer le modèle »**. Sur un autre clip, **« Appliquer à ce clip »**
+6. **Modèles** : une fois un clip bien réglé, bouton **Modèles** dans la barre du haut → donne un
+   nom (ex. « Cam en haut à droite »), coche ce qu'il faut garder (cadres de capture, bandeau, cadre,
+   intro) puis **« Enregistrer le modèle »**. Sur un autre clip, **« Appliquer à ce clip »**
    reprend tout d'un coup. Les cadres de capture sont pris dans la scène affichée et posés sur
    toutes les scènes du clip ; relancer la détection automatique les remplace.
-8. **Export** : **« Exporter la vidéo verticale »**. La vidéo est encodée sur la carte graphique
+7. **Export** : bouton **Export** dans la barre du haut → **« Exporter la vidéo verticale »**. Tu
+   peux fermer la fenêtre pendant l'export : l'avancement reste affiché sur le bouton. La vidéo est encodée sur la carte graphique
    (NVENC) et enregistrée dans ton dossier de vidéos verticales.
 
 Dans l'aperçu, les zones hachurées en rouge sont celles que couvre l'interface de la plateforme choisie
@@ -124,7 +117,7 @@ Dans l'aperçu, les zones hachurées en rouge sont celles que couvre l'interface
 
 ### Choisir les dossiers d'enregistrement
 
-Page **Réglages** (en haut à droite) : colle le chemin complet de chaque dossier (dans l'Explorateur :
+Page **Dossiers import/export** (en haut à droite) : colle le chemin complet de chaque dossier (dans l'Explorateur :
 clic droit sur le dossier → « Copier en tant que chemin d'accès »). Par défaut :
 `Vidéos\ClipsTwitch\Horizontaux` et `Vidéos\ClipsTwitch\Verticaux`. Supprimer un projet dans l'outil
 ne supprime jamais tes vidéos.
@@ -135,9 +128,6 @@ Crée un fichier `backend/.env` (version code source) ou `%LOCALAPPDATA%\ClipsTw
 (version installée) pour changer les réglages techniques :
 
 ```ini
-CLIPSTWITCH_WHISPER_MODEL=large-v3-turbo   # tiny, base, small, medium, large-v3...
-CLIPSTWITCH_WHISPER_DEVICE=auto            # cuda, cpu ou auto
-CLIPSTWITCH_WHISPER_LANGUAGE=fr
 CLIPSTWITCH_VIDEO_ENCODER=h264_nvenc       # libx264 pour encoder sur le processeur
 CLIPSTWITCH_WORKSPACE_DIR=D:\ClipsTwitch\projets
 ```
@@ -148,7 +138,6 @@ CLIPSTWITCH_WORKSPACE_DIR=D:\ClipsTwitch\projets
 |---|---|
 | « Serveur injoignable » | La fenêtre du serveur (noire) doit être ouverte ; lis l'erreur qu'elle affiche. |
 | `ffmpeg` introuvable | Réinstalle FFmpeg (`winget install Gyan.FFmpeg`) puis ouvre un nouveau terminal. |
-| Whisper lent | Il tourne sur le processeur : vérifie `nvidia-smi` et relance `installer.bat`. |
 | Encodeur GPU indisponible | L'outil repasse tout seul sur le processeur (plus lent, même qualité). |
 | La cam est mal cadrée | Corrige le cadre à la main : la détection n'est qu'un premier jet. |
 | Lien de clip refusé | Mets yt-dlp à jour : `backend\.venv\Scripts\pip install -U yt-dlp`. |
@@ -161,7 +150,7 @@ CLIPSTWITCH_WORKSPACE_DIR=D:\ClipsTwitch\projets
 backend/                       Serveur Python (FastAPI)
   clipstwitch/
     domain/                    Le métier, sans aucune dépendance technique
-      project.py               Projet, scènes, sous-titres, styles (modèles validés par Pydantic)
+      project.py               Projet, scènes, styles (modèles validés par Pydantic)
       layout.py                Géométrie de la vidéo verticale + zones des plateformes
       geometry.py              Rectangles normalisés (0..1), ajustement des proportions
       scene_timeline.py        Règles de la timeline (tri, pas de trou, durée minimale)
@@ -171,8 +160,7 @@ backend/                       Serveur Python (FastAPI)
       effects.py               Effets placés sur la timeline (un type par effet), ralenti/accéléré
       media.py                 Stickers et sons importés
     analysis/                  Détection automatique : visages, changements de scène, cadrage cam
-    transcription/             Whisper → mots horodatés → sous-titres courts
-    rendering/                 Export : graphe FFmpeg, sous-titres ASS, bandeau + cadre (overlay), encodeurs
+    rendering/                 Export : graphe FFmpeg, bandeau + cadre (overlay), encodeurs
       effects/                 Un module par famille d'effets (image, écran, texte/sticker, son, vitesse)
     media/                     Lecture vidéo (ffprobe, OpenCV), téléchargement par lien, noms de fichiers
     storage/                   Sauvegarde des projets, des réglages et des cadres importés
@@ -192,7 +180,7 @@ frontend/                      Interface (Vue 3 + TypeScript + PrimeVue)
     composables/               Logique réutilisable : suivi des tâches, glisser-déposer
     preview/                   Dessin de l'aperçu vertical (mêmes calculs que l'export)
     components/                Composants d'affichage, regroupés par écran
-    views/                     Pages : projets, éditeur, réglages
+    views/                     Pages : projets, éditeur, dossiers import/export
 
 packaging/windows/             Fabrication de l'installateur ClipsTwitch-Setup.exe
 ```
@@ -201,7 +189,7 @@ packaging/windows/             Fabrication de l'installateur ClipsTwitch-Setup.e
 
 1. **Les dépendances vont vers le domaine.** `domain/` n'importe rien d'autre ; `api/` n'appelle que
    `services/` ; seul `container.py` assemble les implémentations concrètes.
-2. **Chaque outil externe est derrière une interface** (`FaceDetector`, `Transcriber`,
+2. **Chaque outil externe est derrière une interface** (`FaceDetector`,
    `ClipDownloader`, encodeurs vidéo). On en change sans toucher au reste.
 3. **Les coordonnées de recadrage sont normalisées (0..1)** : un projet fonctionne quelle que soit la
    résolution de la vidéo.
@@ -219,13 +207,13 @@ packaging/windows/             Fabrication de l'installateur ClipsTwitch-Setup.e
 | Un nouveau cadre fourni avec l'outil | Le PNG dans `assets/frames` + une entrée dans `BUILTIN_FRAMES` (`domain/frames.py`) |
 | Ajuster les zones TikTok/Reels/Shorts | `PLATFORM_SAFE_ZONES` dans `domain/layout.py` |
 | Un autre détecteur de cam | Une classe avec `detect()` dans `analysis/face_detection.py`, branchée dans `create_face_detector` |
-| Un autre moteur de sous-titres | Une classe qui respecte `Transcriber`, branchée dans `container.py` |
-| Un réglage de style (ex. couleur de surlignage) | Le champ dans `domain/project.py` + `types.ts`, l'utiliser dans `rendering/` et `preview/`, le contrôle dans `components/editor/` |
+| Un réglage de style (ex. contour du bandeau) | Le champ dans `domain/project.py` + `types.ts`, l'utiliser dans `rendering/` et `preview/`, le contrôle dans `components/editor/` |
 | Un nouvel effet | Sa classe dans `domain/effects.py` (ajoutée à `Effect`), son filtre FFmpeg dans le module de sa famille sous `rendering/effects/`, son type dans `types.ts`, sa description dans `EFFECT_CATALOG` (`domain/effects.ts`), son aperçu dans `preview/effects/` et ses réglages dans `components/editor/effects/` |
 | Un réglage de plus dans les modèles | Le champ dans `LayoutTemplate` et `TemplatePart` (`domain/templates.py`), son libellé dans `TemplatePanel.vue` |
 | Une nouvelle tâche longue (ex. publication sur TikTok) | Un module dédié (ex. `publishing/`) derrière une interface, une méthode `start_…` dans un service, une route dans `api/`, un `JobKind` |
 | Un autre élément affiché quelques secondes (ex. texte de fin) | Un renderer d'image dans `rendering/` (comme `intro_text_renderer.py`), ajouté aux `OverlayImage` dans `render_pipeline.py` avec ses horaires |
 | Un nouvel onglet dans l'éditeur | Un composant dans `components/editor/` ajouté aux `Tabs` de `views/EditorView.vue` |
+| Un nouveau bouton dans la barre du haut (comme Modèles ou Export) | Un `Button` dans le `Teleport to="#header-actions"` de `views/EditorView.vue`, qui ouvre son panneau dans une `Dialog` |
 
 ### Fabriquer l'installateur Windows
 
@@ -234,7 +222,7 @@ Tout est dans `packaging/windows/` :
 | Fichier | Rôle |
 |---|---|
 | `build.ps1` | Enchaîne tout : interface (`npm run build`), environnement Python, FFmpeg, PyInstaller, Inno Setup. |
-| `clipstwitch.spec` | Recette PyInstaller : ce qui part dans l'application (interface, polices, cadres, FFmpeg, CUDA). |
+| `clipstwitch.spec` | Recette PyInstaller : ce qui part dans l'application (interface, polices, cadres, FFmpeg). |
 | `installer.iss` | Recette Inno Setup : raccourcis, dossier d'installation, désinstallation. |
 
 GitHub le construit sur une machine Windows (`.github/workflows/windows-installer.yml`) :

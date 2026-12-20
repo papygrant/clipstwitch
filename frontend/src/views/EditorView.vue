@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
+import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import ProgressBar from 'primevue/progressbar'
@@ -20,7 +21,6 @@ import PlaybackControls from '@/components/editor/PlaybackControls.vue'
 import SceneTimeline from '@/components/editor/SceneTimeline.vue'
 import VerticalPreview from '@/components/editor/VerticalPreview.vue'
 import ScenePanel from '@/components/editor/ScenePanel.vue'
-import SubtitlePanel from '@/components/editor/SubtitlePanel.vue'
 import BrandingPanel from '@/components/editor/BrandingPanel.vue'
 import FramePanel from '@/components/editor/FramePanel.vue'
 import IntroTextPanel from '@/components/editor/IntroTextPanel.vue'
@@ -35,6 +35,13 @@ const editor = useEditorStore()
 const player = usePlayerStore()
 const loadError = ref<string | null>(null)
 const analysis = useJobRunner(() => editor.reload())
+// The export runs here, not in its dialog, so closing the dialog never loses its progress.
+const render = useJobRunner(() => editor.reload())
+const isTemplatesDialogOpen = ref(false)
+const isExportDialogOpen = ref(false)
+const exportButtonLabel = computed(() =>
+  render.isRunning.value ? `Export ${render.progressPercent.value} %` : 'Export',
+)
 
 const SAVE_STATE_TAGS = {
   saved: { label: 'Enregistré', severity: 'success' },
@@ -83,6 +90,22 @@ onBeforeUnmount(() => {
 <template>
   <Message v-if="loadError" severity="error">{{ loadError }}</Message>
   <section v-else-if="editor.project" class="editor">
+    <Teleport to="#header-actions">
+      <Button label="Modèles" icon="pi pi-bookmark" text @click="isTemplatesDialogOpen = true" />
+      <Button
+        :label="exportButtonLabel"
+        icon="pi pi-download"
+        :loading="render.isRunning.value"
+        @click="isExportDialogOpen = true"
+      />
+    </Teleport>
+    <Dialog v-model:visible="isTemplatesDialogOpen" header="Modèles" modal :style="{ width: '30rem' }">
+      <TemplatePanel />
+    </Dialog>
+    <Dialog v-model:visible="isExportDialogOpen" header="Export" modal :style="{ width: '30rem' }">
+      <ExportPanel :render="render" />
+    </Dialog>
+
     <header class="editor-header">
       <Button icon="pi pi-arrow-left" text aria-label="Retour" @click="router.push({ name: 'projects' })" />
       <InputText
@@ -124,16 +147,12 @@ onBeforeUnmount(() => {
         <Tabs value="scene" scrollable>
           <TabList>
             <Tab value="scene">Scène</Tab>
-            <Tab value="subtitles">Sous-titres</Tab>
             <Tab value="intro">Intro</Tab>
             <Tab value="effects">Effets</Tab>
             <Tab value="branding">Habillage</Tab>
-            <Tab value="templates">Modèles</Tab>
-            <Tab value="export">Export</Tab>
           </TabList>
           <TabPanels>
             <TabPanel value="scene"><ScenePanel /></TabPanel>
-            <TabPanel value="subtitles"><SubtitlePanel /></TabPanel>
             <TabPanel value="intro"><IntroTextPanel /></TabPanel>
             <TabPanel value="effects"><EffectsPanel /></TabPanel>
             <TabPanel value="branding">
@@ -142,8 +161,6 @@ onBeforeUnmount(() => {
               <h3 class="section-title">Cadre</h3>
               <FramePanel />
             </TabPanel>
-            <TabPanel value="templates"><TemplatePanel /></TabPanel>
-            <TabPanel value="export"><ExportPanel /></TabPanel>
           </TabPanels>
         </Tabs>
       </div>
@@ -152,11 +169,18 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* The editor fills the window exactly: only the settings column scrolls. */
+.editor {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
 .editor-header {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  margin-bottom: 1rem;
+  margin-bottom: 0.75rem;
 }
 
 .project-name {
@@ -170,19 +194,27 @@ onBeforeUnmount(() => {
 }
 
 .analysis-progress {
-  margin-bottom: 1rem;
+  margin-bottom: 0.75rem;
 }
 
 .editor-grid {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px 380px;
   gap: 1rem;
-  align-items: start;
+}
+
+.source-column,
+.preview-column {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .settings-column {
+  min-height: 0;
   padding: 0.25rem;
-  max-height: calc(100vh - 150px);
   overflow-y: auto;
 }
 
@@ -199,14 +231,23 @@ onBeforeUnmount(() => {
   margin: 0.5rem 0 0;
 }
 
+/* Narrow windows: the settings go below and the page scrolls. */
 @media (max-width: 1300px) {
+  .editor {
+    height: auto;
+  }
+
   .editor-grid {
     grid-template-columns: minmax(0, 1fr) 280px;
   }
 
+  .source-column,
+  .preview-column {
+    height: 60vh;
+  }
+
   .settings-column {
     grid-column: 1 / -1;
-    max-height: none;
   }
 }
 </style>

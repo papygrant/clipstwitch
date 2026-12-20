@@ -11,8 +11,6 @@ import type {
   IntroText,
   NormalizedRect,
   Scene,
-  SubtitleCue,
-  SubtitleStyle,
   VerticalLayout,
 } from '@/domain/types'
 
@@ -26,8 +24,6 @@ export interface FrameContent {
   introImage: HTMLImageElement | null
   introText: IntroText
   timeSeconds: number
-  activeCue: SubtitleCue | undefined
-  subtitleStyle: SubtitleStyle
   effects: Effect[]
   effectImages: OverlayEffectImages
 }
@@ -60,9 +56,6 @@ export class VerticalFrameRenderer {
       context.drawImage(content.overlay, 0, 0, layout.canvas_width, layout.canvas_height)
     }
     this.drawIntroText(content)
-    if (content.activeCue && content.subtitleStyle.enabled) {
-      this.drawSubtitle(content.activeCue, content.subtitleStyle, layout)
-    }
     drawScreenEffects(context, this.scratch, effects, layout, timeSeconds)
     drawOverlayEffects(context, effects, content.effectImages, layout, timeSeconds)
   }
@@ -102,26 +95,5 @@ export class VerticalFrameRenderer {
     this.context.globalAlpha = Math.max(opacity, 0)
     this.context.drawImage(introImage, 0, 0, layout.canvas_width, layout.canvas_height)
     this.context.restore()
-  }
-
-  private drawSubtitle(cue: SubtitleCue, style: SubtitleStyle, layout: VerticalLayout): void {
-    const context = this.context
-    const text = style.uppercase ? cue.text.toUpperCase() : cue.text
-    const fontWeight = style.font_family.includes('Black') ? 900 : style.font_family.includes('Extra') ? 800 : 600
-    context.save()
-    context.font = `${fontWeight} ${style.font_size}px Inter`
-    context.textAlign = 'center'
-    context.textBaseline = 'middle'
-    context.lineJoin = 'round'
-    const x = layout.canvas_width / 2
-    const y = layout.subtitle_center_y + style.vertical_offset
-    if (style.outline_width > 0) {
-      context.strokeStyle = style.outline_color
-      context.lineWidth = style.outline_width * 2
-      context.strokeText(text, x, y, layout.canvas_width - 120)
-    }
-    context.fillStyle = style.text_color
-    context.fillText(text, x, y, layout.canvas_width - 120)
-    context.restore()
   }
 }

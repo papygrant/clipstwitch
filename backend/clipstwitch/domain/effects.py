@@ -1,10 +1,10 @@
 """Video effects placed on the timeline: zoom, flash, shake, colour filters, zap, animated text,
 stickers, sounds and speed changes.
 
-Every effect has a start and a duration in the time of the *source* video, like scenes and
-subtitles. Each kind is its own class with its own settings; the ``kind`` field tells them apart
-in JSON. To add an effect: a class here, added to ``Effect``, then its builder in
-``rendering/effects/`` and its preview in ``frontend/src/preview/effects/``.
+Every effect has a start and a duration in the time of the *source* video, like the scenes.
+Each kind is its own class with its own settings; the ``kind`` field tells them apart in JSON.
+To add an effect: a class here, added to ``Effect``, then its builder in ``rendering/effects/``
+and its preview in ``frontend/src/preview/effects/``.
 """
 
 from enum import StrEnum

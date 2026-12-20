@@ -36,49 +36,62 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div
-    ref="stage"
-    class="source-stage"
-    :style="{ aspectRatio: `${editor.project?.source.width} / ${editor.project?.source.height}` }"
-  >
-    <video
-      ref="video"
-      :src="props.videoUrl"
-      preload="auto"
-      playsinline
-      @click="player.togglePlayback()"
-      @play="player.isPlaying = true"
-      @pause="player.isPlaying = false"
-      @loadedmetadata="player.duration = video?.duration ?? 0"
-    />
-    <template v-if="currentScene && layout && gameSlot">
-      <CropRectangle
-        :rect="currentScene.game_crop"
-        :label="currentScene.layout === 'split' ? 'Jeu' : 'Plein cadre'"
-        color="#00c8af"
-        :target-aspect-ratio="aspectRatioOf(gameSlot)"
-        :source-aspect-ratio="editor.sourceAspectRatio"
-        :reference-element="stage"
-        @update:rect="editor.updateSceneCrop(currentScene.id, 'game_crop', $event)"
+  <!-- The stage takes the largest size that fits the space it is given, without distortion. -->
+  <div class="stage-area">
+    <div
+      ref="stage"
+      class="source-stage"
+      :style="{ '--source-aspect-ratio': editor.sourceAspectRatio }"
+    >
+      <video
+        ref="video"
+        :src="props.videoUrl"
+        preload="auto"
+        playsinline
+        @click="player.togglePlayback()"
+        @play="player.isPlaying = true"
+        @pause="player.isPlaying = false"
+        @loadedmetadata="player.duration = video?.duration ?? 0"
       />
-      <CropRectangle
-        v-if="currentScene.layout === 'split' && currentScene.cam_crop"
-        :rect="currentScene.cam_crop"
-        label="Cam"
-        color="#9146ff"
-        :target-aspect-ratio="aspectRatioOf(layout.cam_slot)"
-        :source-aspect-ratio="editor.sourceAspectRatio"
-        :reference-element="stage"
-        @update:rect="editor.updateSceneCrop(currentScene.id, 'cam_crop', $event)"
-      />
-    </template>
+      <template v-if="currentScene && layout && gameSlot">
+        <CropRectangle
+          :rect="currentScene.game_crop"
+          :label="currentScene.layout === 'split' ? 'Jeu' : 'Plein cadre'"
+          color="#00c8af"
+          :target-aspect-ratio="aspectRatioOf(gameSlot)"
+          :source-aspect-ratio="editor.sourceAspectRatio"
+          :reference-element="stage"
+          @update:rect="editor.updateSceneCrop(currentScene.id, 'game_crop', $event)"
+        />
+        <CropRectangle
+          v-if="currentScene.layout === 'split' && currentScene.cam_crop"
+          :rect="currentScene.cam_crop"
+          label="Cam"
+          color="#9146ff"
+          :target-aspect-ratio="aspectRatioOf(layout.cam_slot)"
+          :source-aspect-ratio="editor.sourceAspectRatio"
+          :reference-element="stage"
+          @update:rect="editor.updateSceneCrop(currentScene.id, 'cam_crop', $event)"
+        />
+      </template>
+    </div>
   </div>
 </template>
 
 <style scoped>
+.stage-area {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
 .source-stage {
   position: relative;
-  width: 100%;
+  width: min(100cqw, 100cqh * var(--source-aspect-ratio));
+  aspect-ratio: var(--source-aspect-ratio);
   background: #000;
   border-radius: 8px;
   overflow: hidden;

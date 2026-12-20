@@ -52,7 +52,8 @@ function selectAndSeek(effectId: string, startSeconds: number): void {
 
 <template>
   <div v-if="editor.project" class="effects-panel">
-    <h3 class="section-title">Ajouter un effet au curseur ({{ formatTime(player.currentTime) }})</h3>
+    <h3 class="section-title">Ajouter un effet au curseur</h3>
+    <p class="playhead-time muted"><i class="pi pi-map-marker" /> Curseur à {{ formatTime(player.currentTime) }}</p>
     <div class="catalog">
       <button
         v-for="description in EFFECT_CATALOG"
@@ -121,6 +122,13 @@ function selectAndSeek(effectId: string, startSeconds: number): void {
 
 .section-title:not(:first-child) {
   margin-top: 1.5rem;
+}
+
+.playhead-time {
+  margin: -0.5rem 0 0.7rem;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .catalog {

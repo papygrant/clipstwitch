@@ -18,7 +18,7 @@ async function save(): Promise<void> {
   saveError.value = null
   try {
     preferences.value = await preferencesApi.update(preferences.value)
-    toast.add({ severity: 'success', summary: 'Réglages enregistrés', life: 3000 })
+    toast.add({ severity: 'success', summary: 'Dossiers enregistrés', life: 3000 })
   } catch (error) {
     saveError.value = error instanceof Error ? error.message : String(error)
   } finally {
@@ -33,7 +33,7 @@ onMounted(async () => {
 
 <template>
   <section v-if="preferences" class="settings-view panel">
-    <h2>Réglages</h2>
+    <h2>Dossiers import/export</h2>
     <h3>Dossiers d'enregistrement</h3>
     <p class="muted">
       Colle le chemin complet d'un dossier (dans l'Explorateur Windows : clic droit sur le dossier →

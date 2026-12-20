@@ -1,7 +1,7 @@
 """Layout templates: a saved set of settings that can be reused on later clips.
 
 A template only holds the parts the user chose to save. Applying it changes those parts of a
-project and leaves everything else (scene timing, subtitle texts, exports) as it is.
+project and leaves everything else (scene timing, effects, exports) as it is.
 """
 
 from datetime import datetime
@@ -17,7 +17,6 @@ from .project import (
     Project,
     Scene,
     SceneLayout,
-    SubtitleStyle,
     new_id,
     utc_now,
 )
@@ -42,7 +41,6 @@ class TemplatePart(BaseModel):
     branding: bool = True
     frame: bool = True
     intro_text: bool = True
-    subtitle_style: bool = True
 
 
 class LayoutTemplate(BaseModel):
@@ -55,11 +53,10 @@ class LayoutTemplate(BaseModel):
     branding: BrandingStyle | None = None
     frame: FrameStyle | None = None
     intro_text: IntroText | None = None
-    subtitle_style: SubtitleStyle | None = None
 
     @model_validator(mode="after")
     def _check_not_empty(self) -> "LayoutTemplate":
-        saved_parts = (self.crop_placement, self.branding, self.frame, self.intro_text, self.subtitle_style)
+        saved_parts = (self.crop_placement, self.branding, self.frame, self.intro_text)
         if all(part is None for part in saved_parts):
             raise ValueError("Un modèle doit contenir au moins un réglage.")
         return self
@@ -80,14 +77,13 @@ def template_from_project(
         branding=project.branding if parts.branding else None,
         frame=project.frame if parts.frame else None,
         intro_text=project.intro_text if parts.intro_text else None,
-        subtitle_style=project.subtitle_style if parts.subtitle_style else None,
     )
 
 
 def apply_template(template: LayoutTemplate, project: Project) -> Project:
     """A copy of the project with the template's saved parts. Crops go to every scene."""
     changes: dict = {"updated_at": utc_now()}
-    for part_name in ("branding", "frame", "intro_text", "subtitle_style"):
+    for part_name in ("branding", "frame", "intro_text"):
         part = getattr(template, part_name)
         if part is not None:
             changes[part_name] = part.model_copy(deep=True)

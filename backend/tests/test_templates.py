@@ -32,13 +32,11 @@ def make_project(**changes) -> Project:
 
 def test_a_template_keeps_only_the_chosen_parts():
     project = make_project(branding=BrandingStyle(channel_name="papy_grant"))
-    template = template_from_project(
-        project, "  Ma scène ", TemplatePart(intro_text=False, subtitle_style=False)
-    )
+    template = template_from_project(project, "  Ma scène ", TemplatePart(intro_text=False, frame=False))
 
     assert template.name == "Ma scène"
     assert template.branding.channel_name == "papy_grant"
-    assert template.intro_text is None and template.subtitle_style is None
+    assert template.intro_text is None and template.frame is None
     assert template.crop_placement.cam_crop == project.scenes[0].cam_crop
 
 

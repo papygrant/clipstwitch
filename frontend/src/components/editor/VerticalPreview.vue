@@ -75,8 +75,6 @@ function drawLoop(): void {
       introImage,
       introText: project.intro_text,
       timeSeconds: time,
-      activeCue: project.subtitles.find((cue) => time >= cue.start_seconds && time < cue.end_seconds),
-      subtitleStyle: project.subtitle_style,
       effects: project.effects,
       effectImages: effectImages.value,
     })
@@ -106,20 +104,22 @@ onBeforeUnmount(() => {
 
 <template>
   <div v-if="layout" class="vertical-preview">
-    <div class="phone-frame">
-      <canvas ref="canvas" :width="layout.canvas_width" :height="layout.canvas_height" />
-      <div v-if="safeZone" class="safe-zone-overlay">
-        <div class="ui-area" :style="{ top: 0, left: 0, right: 0, height: percentOfHeight(safeZone.top) }" />
-        <div class="ui-area" :style="{ bottom: 0, left: 0, right: 0, height: percentOfHeight(safeZone.bottom) }" />
-        <div
-          class="ui-area"
-          :style="{
-            top: percentOfHeight(safeZone.top),
-            bottom: percentOfHeight(safeZone.bottom),
-            right: 0,
-            width: percentOfWidth(safeZone.right),
-          }"
-        />
+    <div class="phone-area">
+      <div class="phone-frame">
+        <canvas ref="canvas" :width="layout.canvas_width" :height="layout.canvas_height" />
+        <div v-if="safeZone" class="safe-zone-overlay">
+          <div class="ui-area" :style="{ top: 0, left: 0, right: 0, height: percentOfHeight(safeZone.top) }" />
+          <div class="ui-area" :style="{ bottom: 0, left: 0, right: 0, height: percentOfHeight(safeZone.bottom) }" />
+          <div
+            class="ui-area"
+            :style="{
+              top: percentOfHeight(safeZone.top),
+              bottom: percentOfHeight(safeZone.bottom),
+              right: 0,
+              width: percentOfWidth(safeZone.right),
+            }"
+          />
+        </div>
       </div>
     </div>
     <div class="safe-zone-picker">
@@ -131,15 +131,28 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .vertical-preview {
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.75rem;
 }
 
+/* The phone takes the largest 9:16 size that fits the column. */
+.phone-area {
+  flex: 0 1 auto;
+  min-height: 0;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  container-type: size;
+  display: flex;
+  justify-content: center;
+}
+
 .phone-frame {
   position: relative;
-  width: 100%;
+  width: min(100cqw, 100cqh * 9 / 16);
+  height: fit-content;
   aspect-ratio: 9 / 16;
   border-radius: 18px;
   overflow: hidden;

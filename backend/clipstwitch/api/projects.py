@@ -101,11 +101,6 @@ def start_analysis(project_id: str, service: Service) -> Job:
     return service.start_analysis(project_id)
 
 
-@router.post("/{project_id}/transcription", status_code=202)
-def start_transcription(project_id: str, service: Service) -> Job:
-    return service.start_transcription(project_id)
-
-
 @router.post("/{project_id}/renders", status_code=202)
 def start_render(project_id: str, service: Service) -> Job:
     return service.start_render(project_id)

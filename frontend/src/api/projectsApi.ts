@@ -24,9 +24,6 @@ export const projectsApi = {
 
   startAnalysis: (projectId: string) => requestJson<Job>(`${BASE}/${projectId}/analysis`, { method: 'POST' }),
 
-  startTranscription: (projectId: string) =>
-    requestJson<Job>(`${BASE}/${projectId}/transcription`, { method: 'POST' }),
-
   startRender: (projectId: string) => requestJson<Job>(`${BASE}/${projectId}/renders`, { method: 'POST' }),
 
   sourceUrl: (projectId: string) => `${BASE}/${projectId}/source`,
