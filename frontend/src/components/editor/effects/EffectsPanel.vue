@@ -1,0 +1,198 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import Button from 'primevue/button'
+import SelectButton from 'primevue/selectbutton'
+import { EFFECT_CATALOG, createEffect, describeEffect, sceneCutTimes, transitionsAtSceneCuts } from '@/domain/effects'
+import { formatTime } from '@/domain/formatTime'
+import type { EffectKind } from '@/domain/types'
+import { newShortId, useEditorStore } from '@/stores/editorStore'
+import { usePlayerStore } from '@/stores/playerStore'
+import EffectEditor from './EffectEditor.vue'
+
+const editor = useEditorStore()
+const player = usePlayerStore()
+
+type TransitionKind = 'fade' | 'flash' | 'zap'
+const TRANSITION_OPTIONS: { label: string; value: TransitionKind }[] = [
+  { label: 'Fondu', value: 'fade' },
+  { label: 'Flash', value: 'flash' },
+  { label: 'Zap', value: 'zap' },
+]
+const transitionKind = ref<TransitionKind>('fade')
+
+const project = computed(() => editor.project!)
+const sceneCutCount = computed(() => sceneCutTimes(project.value.scenes).length)
+
+function addEffect(kind: EffectKind): void {
+  const effect = createEffect(kind, player.currentTime, project.value.source.duration_seconds, newShortId)
+  editor.addEffects([effect])
+}
+
+function addZapAtStart(): void {
+  editor.addEffects([createEffect('zap', 0, project.value.source.duration_seconds, newShortId)])
+}
+
+function addTransitions(): void {
+  editor.addEffects(
+    transitionsAtSceneCuts(
+      transitionKind.value,
+      project.value.scenes,
+      project.value.effects,
+      project.value.source.duration_seconds,
+      newShortId,
+    ),
+  )
+}
+
+function selectAndSeek(effectId: string, startSeconds: number): void {
+  editor.selectEffect(effectId)
+  player.seek(startSeconds)
+}
+</script>
+
+<template>
+  <div v-if="editor.project" class="effects-panel">
+    <h3 class="section-title">Ajouter un effet au curseur ({{ formatTime(player.currentTime) }})</h3>
+    <div class="catalog">
+      <button
+        v-for="description in EFFECT_CATALOG"
+        :key="description.kind"
+        type="button"
+        class="catalog-item"
+        :title="description.hint"
+        @click="addEffect(description.kind)"
+      >
+        <i :class="description.icon" />
+        <span>{{ description.label }}</span>
+      </button>
+    </div>
+    <Button label="Zap d'arrivée au début de la vidéo" icon="pi pi-bolt" size="small" class="full-width" @click="addZapAtStart" />
+
+    <h3 class="section-title">Transitions entre les scènes</h3>
+    <p v-if="sceneCutCount === 0" class="muted small">Le clip n'a qu'une scène : coupe-le d'abord en scènes.</p>
+    <template v-else>
+      <SelectButton
+        v-model="transitionKind"
+        :options="TRANSITION_OPTIONS"
+        option-label="label"
+        option-value="value"
+        :allow-empty="false"
+        size="small"
+      />
+      <Button
+        :label="`Ajouter aux ${sceneCutCount} changements de scène`"
+        icon="pi pi-arrows-h"
+        size="small"
+        severity="secondary"
+        class="full-width transitions-button"
+        @click="addTransitions"
+      />
+    </template>
+
+    <h3 class="section-title">Effets du clip ({{ project.effects.length }})</h3>
+    <p v-if="project.effects.length === 0" class="muted small">
+      Aucun effet. Place le curseur au bon moment, puis choisis un effet ci-dessus.
+    </p>
+    <ul class="effect-list">
+      <li v-for="effect in project.effects" :key="effect.id">
+        <button
+          type="button"
+          class="effect-row"
+          :class="{ selected: effect.id === editor.selectedEffectId }"
+          @click="selectAndSeek(effect.id, effect.start_seconds)"
+        >
+          <i :class="describeEffect(effect.kind).icon" />
+          <span class="effect-name">
+            {{ describeEffect(effect.kind).label }}
+            <small v-if="effect.kind === 'text'" class="muted">« {{ effect.text }} »</small>
+          </span>
+          <small class="muted">{{ formatTime(effect.start_seconds) }}</small>
+        </button>
+        <EffectEditor v-if="effect.id === editor.selectedEffectId" :effect="effect" />
+      </li>
+    </ul>
+  </div>
+</template>
+
+<style scoped>
+.section-title {
+  margin: 0.5rem 0 0.9rem;
+}
+
+.section-title:not(:first-child) {
+  margin-top: 1.5rem;
+}
+
+.catalog {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+}
+
+.catalog-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  text-align: left;
+}
+
+.catalog-item:hover {
+  border-color: var(--twitch-purple);
+}
+
+.full-width {
+  width: 100%;
+}
+
+.transitions-button {
+  margin-top: 0.6rem;
+}
+
+.effect-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.effect-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.effect-row.selected {
+  border-color: var(--twitch-purple);
+  background: var(--surface-raised);
+}
+
+.effect-name {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.small {
+  font-size: 0.8rem;
+}
+</style>

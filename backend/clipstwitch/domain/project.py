@@ -1,27 +1,17 @@
 """The editing project: everything the user can adjust before exporting a vertical video."""
 
-from datetime import datetime, timezone
+from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
-from uuid import uuid4
 
 from pydantic import BaseModel, Field, model_validator
 
+from .colors import TWITCH_BLACK, TWITCH_PURPLE, TWITCH_WHITE
+from .effects import Effect
 from .frames import DEFAULT_FRAME_ID
 from .geometry import NormalizedRect
 from .layout import DEFAULT_LAYOUT_ID
-
-TWITCH_PURPLE = "#9146FF"
-TWITCH_WHITE = "#FFFFFF"
-TWITCH_BLACK = "#0E0E10"
-
-
-def new_id() -> str:
-    return uuid4().hex[:12]
-
-
-def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+from .project_ids import new_id, utc_now
 
 
 class SourceVideo(BaseModel):
@@ -150,6 +140,7 @@ class Project(BaseModel):
     branding: BrandingStyle = Field(default_factory=BrandingStyle)
     frame: FrameStyle = Field(default_factory=FrameStyle)
     intro_text: IntroText = Field(default_factory=IntroText)
+    effects: list[Effect] = Field(default_factory=list)
 
 
 class ProjectEdit(BaseModel):
@@ -163,6 +154,7 @@ class ProjectEdit(BaseModel):
     branding: BrandingStyle | None = None
     frame: FrameStyle | None = None
     intro_text: IntroText | None = None
+    effects: list[Effect] | None = None
 
     def apply_to(self, project: Project) -> Project:
         changed_fields = {

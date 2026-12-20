@@ -1,8 +1,13 @@
 // Draws an approximation of the exported frame on a canvas, from the playing source video.
 // The geometry is the same as the FFmpeg export (backend/clipstwitch/rendering/filter_graph.py).
 import { FULL_FRAME, fitAspectRatio } from '@/domain/geometry'
+import { drawContentEffects } from './effects/contentEffects'
+import { drawOverlayEffects, type OverlayEffectImages } from './effects/overlayEffects'
+import { ScratchCanvas } from './effects/scratchCanvas'
+import { drawScreenEffects } from './effects/screenEffects'
 import type {
   CanvasSlot,
+  Effect,
   IntroText,
   NormalizedRect,
   Scene,
@@ -23,11 +28,15 @@ export interface FrameContent {
   timeSeconds: number
   activeCue: SubtitleCue | undefined
   subtitleStyle: SubtitleStyle
+  effects: Effect[]
+  effectImages: OverlayEffectImages
 }
 
 const BACKGROUND_FILTER = 'blur(28px) brightness(0.8)'
 
 export class VerticalFrameRenderer {
+  private readonly scratch = new ScratchCanvas()
+
   constructor(private readonly context: CanvasRenderingContext2D) {}
 
   draw(content: FrameContent): void {
@@ -45,6 +54,8 @@ export class VerticalFrameRenderer {
     } else if (scene) {
       this.drawCrop(video, scene.game_crop, layout.single_slot, sourceAspectRatio)
     }
+    const { effects, timeSeconds } = content
+    drawContentEffects(context, this.scratch, effects, layout, timeSeconds)
     if (content.overlay?.complete && content.overlay.naturalWidth) {
       context.drawImage(content.overlay, 0, 0, layout.canvas_width, layout.canvas_height)
     }
@@ -52,6 +63,8 @@ export class VerticalFrameRenderer {
     if (content.activeCue && content.subtitleStyle.enabled) {
       this.drawSubtitle(content.activeCue, content.subtitleStyle, layout)
     }
+    drawScreenEffects(context, this.scratch, effects, layout, timeSeconds)
+    drawOverlayEffects(context, effects, content.effectImages, layout, timeSeconds)
   }
 
   private drawBackground(video: HTMLVideoElement, layout: VerticalLayout, sourceAspectRatio: number): void {

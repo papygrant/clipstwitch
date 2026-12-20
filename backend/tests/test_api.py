@@ -6,21 +6,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from clipstwitch.analysis.scene_analyzer import SceneAnalyzer
-from clipstwitch.container import Container
+from clipstwitch.container import ExternalTools, build_container
 from clipstwitch.domain.preferences import StoragePreferences
-from clipstwitch.jobs.job_manager import JobManager
 from clipstwitch.main import create_app
-from clipstwitch.rendering.intro_text_renderer import IntroTextRenderer
-from clipstwitch.rendering.overlay_composer import OverlayComposer
-from clipstwitch.rendering.render_pipeline import VerticalVideoRenderer
-from clipstwitch.services.preferences_service import PreferencesService
-from clipstwitch.services.project_service import ProjectService
-from clipstwitch.services.template_service import TemplateService
 from clipstwitch.settings import Settings
-from clipstwitch.storage.frame_library import FrameLibrary
-from clipstwitch.storage.preferences_repository import PreferencesRepository
-from clipstwitch.storage.project_repository import ProjectRepository
-from clipstwitch.storage.template_repository import TemplateRepository
 from clipstwitch.transcription.transcriber import TranscribedWord
 
 from .fakes import BrightSquareFaceDetector, CopyingClipDownloader, ScriptedTranscriber
@@ -35,39 +24,17 @@ def client(tmp_path, moving_square_video):
     settings = Settings(
         workspace_dir=tmp_path / "workspace", video_encoder="libx264", frontend_dist_dir=dist_dir
     )
-    default_folders = StoragePreferences(
-        sources_dir=tmp_path / "horizontal", exports_dir=tmp_path / "vertical"
-    )
-    preferences = PreferencesService(PreferencesRepository(settings.preferences_file, default_folders))
-    jobs = JobManager()
-    frames = FrameLibrary(settings.builtin_frames_dir, settings.user_frames_dir)
-    overlay_composer = OverlayComposer(settings.fonts_dir, frames)
-    renderer = VerticalVideoRenderer(
-        settings.fonts_dir, overlay_composer, settings.ffmpeg_binary, settings.video_encoder
-    )
-    project_repository = ProjectRepository(settings.projects_dir)
-    projects = ProjectService(
-        repository=project_repository,
-        preferences=preferences,
-        jobs=jobs,
+    tools = ExternalTools(
         scene_analyzer_factory=lambda: SceneAnalyzer(BrightSquareFaceDetector()),
         transcriber=ScriptedTranscriber(
             [TranscribedWord(0.5, 1.0, "Salut"), TranscribedWord(1.0, 1.5, "le chat !")]
         ),
-        renderer=renderer,
         clip_downloader=CopyingClipDownloader(moving_square_video),
-        ffprobe_binary=settings.ffprobe_binary,
+        default_folders=StoragePreferences(
+            sources_dir=tmp_path / "horizontal", exports_dir=tmp_path / "vertical"
+        ),
     )
-    container = Container(
-        settings=settings,
-        jobs=jobs,
-        preferences=preferences,
-        projects=projects,
-        templates=TemplateService(TemplateRepository(settings.templates_file), project_repository),
-        frames=frames,
-        overlay_composer=overlay_composer,
-        intro_text_renderer=IntroTextRenderer(settings.fonts_dir),
-    )
+    container = build_container(settings, tools)
     with TestClient(create_app(settings, container)) as test_client:
         yield test_client
 
@@ -194,3 +161,89 @@ def test_a_saved_template_is_reused_on_another_clip(client, moving_square_video)
     assert client.delete(f"/api/templates/{template['id']}").status_code == 204
     assert client.get("/api/templates").json() == []
     assert client.delete(f"/api/templates/{template['id']}").status_code == 404
+
+
+def _frame_brightness(video, at_seconds: float) -> float:
+    """Average brightness (0..255) of the frame at ``at_seconds``."""
+    import subprocess
+
+    raw = subprocess.run(
+        [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-ss",
+            f"{at_seconds}",
+            "-i",
+            str(video),
+            "-frames:v",
+            "1",
+            "-vf",
+            "scale=54:96,format=gray",
+            "-f",
+            "rawvideo",
+            "-",
+        ],
+        capture_output=True,
+        check=True,
+    ).stdout
+    return sum(raw) / len(raw)
+
+
+def test_effects_stickers_and_sounds_end_up_in_the_export(client, moving_square_video, tmp_path):
+    import io
+    import subprocess
+
+    from PIL import Image
+
+    sticker_png = io.BytesIO()
+    Image.new("RGBA", (200, 100), (255, 0, 0, 255)).save(sticker_png, format="PNG")
+    sticker = client.post(
+        "/api/media", files={"file": ("rouge.png", sticker_png.getvalue(), "image/png")}
+    ).json()
+    sound_path = tmp_path / "boom.wav"
+    subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=f=80:d=0.5", str(sound_path)], check=True
+    )
+    sound = client.post(
+        "/api/media", files={"file": ("boom.wav", sound_path.read_bytes(), "audio/wav")}
+    ).json()
+    assert (sticker["kind"], sound["kind"]) == ("image", "sound")
+    assert sound["duration_seconds"] == pytest.approx(0.5, abs=0.05)
+    assert [media["id"] for media in client.get("/api/media?kind=image").json()] == [sticker["id"]]
+    refused = client.post("/api/media", files={"file": ("notes.txt", b"pas une image", "text/plain")})
+    assert refused.status_code == 422
+
+    with moving_square_video.open("rb") as video:
+        project = client.post("/api/projects", files={"video": ("clip.mp4", video, "video/mp4")}).json()
+    effects = [
+        {"kind": "zap", "start_seconds": 0, "duration_seconds": 0.6},
+        {"kind": "zoom", "start_seconds": 0.6, "duration_seconds": 0.8, "motion": "progressive"},
+        {"kind": "shake", "start_seconds": 1.4, "duration_seconds": 0.4},
+        {"kind": "color_filter", "start_seconds": 1.8, "duration_seconds": 0.4, "color_filter": "vintage"},
+        {"kind": "flash", "start_seconds": 2.2, "duration_seconds": 0.3, "intensity": 1},
+        {"kind": "fade", "start_seconds": 2.6, "duration_seconds": 0.4},
+        {"kind": "text", "start_seconds": 0.5, "duration_seconds": 1.5, "text": "WOW", "animation": "slide"},
+        {"kind": "sticker", "start_seconds": 1, "duration_seconds": 1, "media_id": sticker["id"]},
+        {"kind": "sound", "start_seconds": 1, "duration_seconds": 0.5, "media_id": sound["id"]},
+        {"kind": "speed", "start_seconds": 3, "duration_seconds": 1, "factor": 0.5},
+    ]
+    project = client.patch(f"/api/projects/{project['id']}", json={"effects": effects}).json()
+    assert [effect["kind"] for effect in project["effects"]][:2] == ["zap", "text"]
+    text_effect = next(effect for effect in project["effects"] if effect["kind"] == "text")
+    text_image = client.get(f"/api/projects/{project['id']}/effects/{text_effect['id']}/image.png")
+    assert text_image.headers["content-type"] == "image/png"
+
+    render_job = wait_for_job(
+        client, client.post(f"/api/projects/{project['id']}/renders").json(), timeout_seconds=180
+    )
+    assert render_job["status"] == "succeeded", render_job.get("error")
+    exported = render_job["result"]["path"]
+    duration = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", exported],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert float(duration) == pytest.approx(5, abs=0.15)  # 4 s, with the last second slowed down by 2
+    assert _frame_brightness(exported, 2.22) > _frame_brightness(exported, 2.9) + 60  # flash vs dip to black

@@ -39,5 +39,9 @@ export const projectsApi = {
   introTextUrl: (projectId: string, version: string) =>
     `${BASE}/${projectId}/intro.png?v=${encodeURIComponent(version)}`,
 
+  /** Picture of a text effect, rendered by the backend like in the export. */
+  effectImageUrl: (projectId: string, effectId: string, version: string) =>
+    `${BASE}/${projectId}/effects/${effectId}/image.png?v=${encodeURIComponent(version)}`,
+
   exportUrl: (projectId: string, exportId: string) => `${BASE}/${projectId}/exports/${exportId}`,
 }

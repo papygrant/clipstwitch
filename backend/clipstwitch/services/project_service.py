@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from ..analysis.scene_analyzer import SceneAnalyzer
+from ..domain.effects import normalize_effects
 from ..domain.layout import get_layout
 from ..domain.project import ExportedVideo, Project, ProjectEdit, new_id
 from ..domain.scene_timeline import normalize_timeline, whole_video_scene
@@ -90,6 +91,7 @@ class ProjectService:
         project = edit.apply_to(self._repository.get(project_id))
         get_layout(project.layout_id)  # rejects unknown layouts
         project.scenes = normalize_timeline(project.scenes, project.source.duration_seconds)
+        project.effects = normalize_effects(project.effects, project.source.duration_seconds)
         return self._repository.save(project)
 
     def delete_project(self, project_id: str) -> None:

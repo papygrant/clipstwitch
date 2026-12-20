@@ -26,6 +26,7 @@ import FramePanel from '@/components/editor/FramePanel.vue'
 import IntroTextPanel from '@/components/editor/IntroTextPanel.vue'
 import ExportPanel from '@/components/editor/ExportPanel.vue'
 import TemplatePanel from '@/components/editor/TemplatePanel.vue'
+import EffectsPanel from '@/components/editor/effects/EffectsPanel.vue'
 
 const props = defineProps<{ projectId: string }>()
 const route = useRoute()
@@ -125,6 +126,7 @@ onBeforeUnmount(() => {
             <Tab value="scene">Scène</Tab>
             <Tab value="subtitles">Sous-titres</Tab>
             <Tab value="intro">Intro</Tab>
+            <Tab value="effects">Effets</Tab>
             <Tab value="branding">Habillage</Tab>
             <Tab value="templates">Modèles</Tab>
             <Tab value="export">Export</Tab>
@@ -133,6 +135,7 @@ onBeforeUnmount(() => {
             <TabPanel value="scene"><ScenePanel /></TabPanel>
             <TabPanel value="subtitles"><SubtitlePanel /></TabPanel>
             <TabPanel value="intro"><IntroTextPanel /></TabPanel>
+            <TabPanel value="effects"><EffectsPanel /></TabPanel>
             <TabPanel value="branding">
               <h3 class="section-title">Bandeau de la chaîne</h3>
               <BrandingPanel />
