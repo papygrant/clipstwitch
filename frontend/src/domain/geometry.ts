@@ -90,3 +90,19 @@ export function resizeFromCorner(
 export function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(Math.max(value, minimum), maximum)
 }
+
+/** Resize by dragging one corner, in any proportions (the opposite corner stays in place). */
+export function resizeFreelyFromCorner(rect: NormalizedRect, corner: Corner, deltaX: number, deltaY: number): NormalizedRect {
+  const growsRight = corner.endsWith('right')
+  const growsDown = corner.startsWith('bottom')
+  const anchorX = growsRight ? rect.x : rect.x + rect.width
+  const anchorY = growsDown ? rect.y : rect.y + rect.height
+  const width = clamp(rect.width + (growsRight ? deltaX : -deltaX), MINIMUM_CROP_WIDTH, growsRight ? 1 - anchorX : anchorX)
+  const height = clamp(rect.height + (growsDown ? deltaY : -deltaY), MINIMUM_CROP_WIDTH, growsDown ? 1 - anchorY : anchorY)
+  return {
+    x: growsRight ? anchorX : anchorX - width,
+    y: growsDown ? anchorY : anchorY - height,
+    width,
+    height,
+  }
+}

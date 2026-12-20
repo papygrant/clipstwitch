@@ -11,10 +11,12 @@ import { usePlayerStore } from '@/stores/playerStore'
 import { useTemplateStore } from '@/stores/templateStore'
 
 const PART_LABELS: Record<TemplatePartName, string> = {
-  crop_placement: 'Cadres de capture cam et jeu',
+  crop_placement: 'Cadres de capture (cam, jeu et captures en plus)',
   branding: 'Bandeau de la chaîne',
   frame: 'Cadre autour de la vidéo',
   intro_text: "Texte d'intro",
+  end_screen: 'Écran de fin',
+  audio: 'Son (musique, volume)',
 }
 const PART_NAMES = Object.keys(PART_LABELS) as TemplatePartName[]
 
@@ -28,6 +30,8 @@ const partsToSave = reactive<TemplateParts>({
   branding: true,
   frame: true,
   intro_text: true,
+  end_screen: true,
+  audio: true,
 })
 const canSave = computed(
   () => newTemplateName.value.trim().length > 0 && PART_NAMES.some((part) => partsToSave[part]),

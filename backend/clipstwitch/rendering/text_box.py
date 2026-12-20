@@ -3,6 +3,7 @@
 Used by the intro text and by the animated text effects.
 """
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -41,12 +42,13 @@ class TextBoxRenderer:
                 (0, 0), text, font=font, spacing=spacing, align="center"
             )
             padding = round(font_size * PADDING_RATIO)
-            box_width = right - left + 2 * padding
+            # Pillow measures multi-line text in fractional pixels.
+            box_width = math.ceil(right - left) + 2 * padding
             if box_width <= maximum_width or font_size <= MINIMUM_FONT_SIZE:
                 break
             font_size -= 4
 
-        box_height = bottom - top + 2 * padding
+        box_height = math.ceil(bottom - top) + 2 * padding
         box = Image.new("RGBA", (box_width, box_height), (0, 0, 0, 0))
         drawing = ImageDraw.Draw(box)
         if style.show_background:

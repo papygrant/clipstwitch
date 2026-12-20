@@ -32,6 +32,23 @@ class SceneLayout(StrEnum):
     SINGLE = "single"  # one crop fills the frame (no cam visible in this scene)
 
 
+class ExtraCapture(BaseModel):
+    """One more part of the source (a scoreboard, a chat, a detail...) shown where the user wants.
+
+    It keeps the proportions of its crop: only its width is chosen, the height follows.
+    """
+
+    id: str = Field(default_factory=new_id)
+    source_crop: NormalizedRect
+    # Center of the picture, in fractions (0..1) of the vertical video's width and height.
+    center_x: float = Field(default=0.5, ge=0, le=1)
+    center_y: float = Field(default=0.5, ge=0, le=1)
+    # Width, in fractions of the vertical video's width.
+    width: float = Field(default=0.45, ge=0.1, le=1)
+    show_border: bool = True
+    border_color: str = TWITCH_PURPLE
+
+
 class Scene(BaseModel):
     """A time range of the source where the cam stays at the same place."""
 
@@ -41,6 +58,7 @@ class Scene(BaseModel):
     layout: SceneLayout = SceneLayout.SPLIT
     cam_crop: NormalizedRect | None = None
     game_crop: NormalizedRect
+    extra_captures: list[ExtraCapture] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _check_consistency(self) -> "Scene":
@@ -68,13 +86,12 @@ class BrandingStyle(BaseModel):
     border_color: str = TWITCH_BLACK
 
 
-class IntroText(BaseModel):
-    """A title shown at the start of the video, which fades out after a few seconds."""
+class TextCard(BaseModel):
+    """A block of text drawn over the video for a few seconds (the intro, the end screen)."""
 
     enabled: bool = False
-    text: str = "Regarde ça !"
+    text: str
     duration_seconds: float = Field(default=3.0, ge=0.5, le=15)
-    fade_out_seconds: float = Field(default=0.4, ge=0, le=2)
     # Center of the text box, in fractions (0..1) of the vertical video's width and height.
     center_x: float = Field(default=0.5, ge=0, le=1)
     center_y: float = Field(default=0.62, ge=0, le=1)
@@ -88,6 +105,50 @@ class IntroText(BaseModel):
     @property
     def is_visible(self) -> bool:
         return self.enabled and bool(self.text.strip())
+
+
+class IntroText(TextCard):
+    """A title shown at the start of the video, which fades out after a few seconds."""
+
+    text: str = "Regarde ça !"
+    fade_out_seconds: float = Field(default=0.4, ge=0, le=2)
+
+
+class EndScreen(TextCard):
+    """A call to action shown over the last seconds of the video, which fades in."""
+
+    text: str = "Retrouve-moi en live\nsur twitch.tv/papy_grant"
+    center_y: float = Field(default=0.5, ge=0, le=1)
+    font_size: int = Field(default=68, ge=20, le=240)
+    fade_in_seconds: float = Field(default=0.4, ge=0, le=2)
+
+
+MINIMUM_CLIP_SECONDS = 0.5
+
+
+class ClipTrim(BaseModel):
+    """The part of the source that is exported. ``end_seconds = None``: up to the end."""
+
+    start_seconds: float = Field(default=0, ge=0)
+    end_seconds: float | None = Field(default=None, gt=0)
+
+    def bounds(self, duration_seconds: float) -> tuple[float, float]:
+        """Start and end, kept inside the video and at least ``MINIMUM_CLIP_SECONDS`` apart."""
+        end = min(self.end_seconds or duration_seconds, duration_seconds)
+        start = min(self.start_seconds, max(end - MINIMUM_CLIP_SECONDS, 0))
+        return start, end
+
+
+class AudioSettings(BaseModel):
+    """The sound of the exported video."""
+
+    # Same loudness on every video, at the level the platforms expect.
+    normalize_loudness: bool = True
+    # A sound of the media library played in loop under the clip.
+    music_media_id: str | None = None
+    music_volume: float = Field(default=0.25, ge=0, le=1)
+    # The music gets quieter while the clip's own sound (the voice) is loud.
+    duck_music_under_voice: bool = True
 
 
 class ExportedVideo(BaseModel):
@@ -119,7 +180,10 @@ class Project(BaseModel):
     branding: BrandingStyle = Field(default_factory=BrandingStyle)
     frame: FrameStyle = Field(default_factory=FrameStyle)
     intro_text: IntroText = Field(default_factory=IntroText)
+    end_screen: EndScreen = Field(default_factory=EndScreen)
     effects: list[Effect] = Field(default_factory=list)
+    trim: ClipTrim = Field(default_factory=ClipTrim)
+    audio: AudioSettings = Field(default_factory=AudioSettings)
 
 
 class ProjectEdit(BaseModel):
@@ -131,7 +195,10 @@ class ProjectEdit(BaseModel):
     branding: BrandingStyle | None = None
     frame: FrameStyle | None = None
     intro_text: IntroText | None = None
+    end_screen: EndScreen | None = None
     effects: list[Effect] | None = None
+    trim: ClipTrim | None = None
+    audio: AudioSettings | None = None
 
     def apply_to(self, project: Project) -> Project:
         changed_fields = {

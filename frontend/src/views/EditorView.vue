@@ -13,6 +13,7 @@ import TabPanels from 'primevue/tabpanels'
 import TabPanel from 'primevue/tabpanel'
 import { projectsApi } from '@/api/projectsApi'
 import { useJobRunner } from '@/composables/useJobRunner'
+import { useTrimmedPlayback } from '@/composables/useTrimmedPlayback'
 import { useEditorStore } from '@/stores/editorStore'
 import { usePlayerStore } from '@/stores/playerStore'
 import SourceStage from '@/components/editor/SourceStage.vue'
@@ -22,7 +23,8 @@ import VerticalPreview from '@/components/editor/VerticalPreview.vue'
 import ScenePanel from '@/components/editor/ScenePanel.vue'
 import BrandingPanel from '@/components/editor/BrandingPanel.vue'
 import FramePanel from '@/components/editor/FramePanel.vue'
-import IntroTextPanel from '@/components/editor/IntroTextPanel.vue'
+import TextCardsPanel from '@/components/editor/TextCardsPanel.vue'
+import AudioPanel from '@/components/editor/AudioPanel.vue'
 import ExportPanel from '@/components/editor/ExportPanel.vue'
 import TemplatePanel from '@/components/editor/TemplatePanel.vue'
 import EffectsPanel from '@/components/editor/effects/EffectsPanel.vue'
@@ -55,10 +57,22 @@ function startAnalysis(): void {
   void analysis.run(() => projectsApi.startAnalysis(props.projectId))
 }
 
+useTrimmedPlayback()
+
 function handleShortcut(event: KeyboardEvent): void {
   const target = event.target as HTMLElement
   if (['INPUT', 'TEXTAREA'].includes(target.tagName) || target.isContentEditable) return
-  if (event.code === 'Space') {
+  const withControl = event.ctrlKey || event.metaKey
+  if (withControl && event.key.toLowerCase() === 'z') {
+    event.preventDefault()
+    if (event.shiftKey) editor.redo()
+    else editor.undo()
+  } else if (withControl && event.key.toLowerCase() === 'y') {
+    event.preventDefault()
+    editor.redo()
+  } else if (withControl) {
+    return
+  } else if (event.code === 'Space') {
     event.preventDefault()
     player.togglePlayback()
   } else if (event.key.toLowerCase() === 's') {
@@ -109,6 +123,25 @@ onBeforeUnmount(() => {
         :aria-label="saveIndicator.label"
         v-tooltip.bottom="editor.saveError ?? saveIndicator.label"
       />
+      <Button
+        icon="pi pi-undo"
+        text
+        severity="secondary"
+        aria-label="Annuler"
+        v-tooltip.bottom="'Annuler (Ctrl+Z)'"
+        :disabled="!editor.canUndo"
+        @click="editor.undo()"
+      />
+      <Button
+        icon="pi pi-undo"
+        class="redo-button"
+        text
+        severity="secondary"
+        aria-label="Rétablir"
+        v-tooltip.bottom="'Rétablir (Ctrl+Y)'"
+        :disabled="!editor.canRedo"
+        @click="editor.redo()"
+      />
       <span class="spacer" />
       <Button label="Modèles" icon="pi pi-bookmark" severity="secondary" @click="isTemplatesDialogOpen = true" />
       <Button
@@ -136,7 +169,7 @@ onBeforeUnmount(() => {
         <SourceStage :video-url="projectsApi.sourceUrl(editor.project.id)" />
         <PlaybackControls />
         <SceneTimeline />
-        <p class="muted shortcuts">Raccourcis : Espace = lecture/pause · S = couper la scène</p>
+        <p class="muted shortcuts">Raccourcis : Espace = lecture/pause · S = couper la scène · Ctrl+Z / Ctrl+Y = annuler / rétablir · flèches = déplacer le cadre sélectionné (Maj = plus vite)</p>
       </div>
 
       <div class="preview-column">
@@ -147,14 +180,16 @@ onBeforeUnmount(() => {
         <Tabs value="scene" scrollable>
           <TabList>
             <Tab value="scene">Scène</Tab>
-            <Tab value="intro">Intro</Tab>
+            <Tab value="texts">Textes</Tab>
             <Tab value="effects">Effets</Tab>
+            <Tab value="audio">Son</Tab>
             <Tab value="branding">Habillage</Tab>
           </TabList>
           <TabPanels>
             <TabPanel value="scene"><ScenePanel :is-detecting="analysis.isRunning.value" @detect="startAnalysis" /></TabPanel>
-            <TabPanel value="intro"><IntroTextPanel /></TabPanel>
+            <TabPanel value="texts"><TextCardsPanel /></TabPanel>
             <TabPanel value="effects"><EffectsPanel /></TabPanel>
+            <TabPanel value="audio"><AudioPanel /></TabPanel>
             <TabPanel value="branding">
               <h3 class="section-title">Bandeau de la chaîne</h3>
               <BrandingPanel />
@@ -227,6 +262,22 @@ onBeforeUnmount(() => {
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+.redo-button :deep(.pi) {
+  transform: scaleX(-1);
+}
+
+/* Five tabs fit in the column, and stay visible while the settings scroll. */
+.settings-column :deep(.p-tablist) {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+.settings-column :deep(.p-tab) {
+  padding: 0.75rem 0.65rem;
+  font-size: 0.85rem;
 }
 
 .settings-column {

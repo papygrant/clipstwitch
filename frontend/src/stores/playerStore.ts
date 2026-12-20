@@ -22,6 +22,14 @@ export const usePlayerStore = defineStore('player', () => {
     currentTime.value = bounded
   }
 
+  function play(): void {
+    void videoElement.value?.play()
+  }
+
+  function pause(): void {
+    videoElement.value?.pause()
+  }
+
   function togglePlayback(): void {
     const element = videoElement.value
     if (!element) return
@@ -34,5 +42,5 @@ export const usePlayerStore = defineStore('player', () => {
     seek(currentTime.value + frameCount / frameRate)
   }
 
-  return { videoElement, currentTime, duration, isPlaying, attach, seek, togglePlayback, stepFrames }
+  return { videoElement, currentTime, duration, isPlaying, attach, seek, play, pause, togglePlayback, stepFrames }
 })

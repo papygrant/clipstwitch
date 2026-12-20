@@ -44,6 +44,13 @@ class EffectAssetPreparer:
         height = max(2, round(sticker.height * width / sticker.width))
         return sticker.resize((width, height), Image.Resampling.LANCZOS)
 
+    def sound_path(self, media_id: str) -> Path | None:
+        """The file of a sound of the media library, or ``None`` if it was deleted."""
+        try:
+            return self._media.file_path(self._media.get(media_id))
+        except (MediaNotFoundError, FileNotFoundError):
+            return None
+
     def prepare(self, effects: list[Effect], layout: VerticalLayout, work_dir: Path) -> PreparedEffectAssets:
         prepared = PreparedEffectAssets()
         for effect in effects:

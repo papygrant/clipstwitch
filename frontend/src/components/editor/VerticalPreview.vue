@@ -4,6 +4,8 @@ import SelectButton from 'primevue/selectbutton'
 import { projectsApi } from '@/api/projectsApi'
 import { useEffectImages } from '@/composables/useEffectImages'
 import { useEffectPlayback } from '@/composables/useEffectPlayback'
+import { useMusicPlayback } from '@/composables/useMusicPlayback'
+import { useServerImage } from '@/composables/useServerImage'
 import { VerticalFrameRenderer } from '@/preview/verticalFrameRenderer'
 import { useEditorStore } from '@/stores/editorStore'
 import { useLayoutStore } from '@/stores/layoutStore'
@@ -15,10 +17,10 @@ const layouts = useLayoutStore()
 
 const effectImages = useEffectImages()
 useEffectPlayback()
+useMusicPlayback()
 
 const canvas = ref<HTMLCanvasElement | null>(null)
 const visibleSafeZone = ref<string | null>('tiktok')
-const OVERLAY_REFRESH_DELAY_MS = 800
 
 const layout = computed(() => editor.verticalLayout)
 const safeZone = computed(() => layouts.safeZones.find((zone) => zone.platform === visibleSafeZone.value))
@@ -27,60 +29,71 @@ const safeZoneOptions = computed(() => [
   ...layouts.safeZones.map((zone) => ({ label: zone.label, value: zone.platform })),
 ])
 
-// The banner and frame are drawn by the backend (same image as in the export),
-// and reloaded after each change.
-const overlay = new Image()
-let overlayTimer: ReturnType<typeof setTimeout> | undefined
-watch(
-  () => [editor.project?.branding, editor.project?.frame],
-  () => {
-    clearTimeout(overlayTimer)
-    overlayTimer = setTimeout(async () => {
-      if (!editor.project) return
-      await editor.flushSave()
-      overlay.src = projectsApi.overlayUrl(editor.project.id, editor.project.updated_at)
-    }, OVERLAY_REFRESH_DELAY_MS)
-  },
-  { immediate: true, deep: true },
-)
+// The preview is redrawn only when something changed: while playing, after a seek, an edit or
+// a new picture. Redrawing a 1080x1920 canvas for nothing would slow the whole interface down.
+let needsRedraw = true
+const requestRedraw = () => (needsRedraw = true)
+watch(() => editor.project, requestRedraw, { deep: true })
+watch(effectImages, requestRedraw)
 
-// The intro text image is drawn by the backend too.
-const introImage = new Image()
-let introTimer: ReturnType<typeof setTimeout> | undefined
-watch(
+const overlay = useServerImage(
+  () => [editor.project?.branding, editor.project?.frame],
+  (projectId, version) => projectsApi.overlayUrl(projectId, version),
+  requestRedraw,
+)
+const introImage = useServerImage(
   () => editor.project?.intro_text,
-  () => {
-    clearTimeout(introTimer)
-    introTimer = setTimeout(async () => {
-      if (!editor.project) return
-      await editor.flushSave()
-      introImage.src = projectsApi.introTextUrl(editor.project.id, editor.project.updated_at)
-    }, OVERLAY_REFRESH_DELAY_MS)
-  },
-  { immediate: true, deep: true },
+  (projectId, version) => projectsApi.textCardUrl(projectId, 'intro', version),
+  requestRedraw,
+)
+const endScreenImage = useServerImage(
+  () => editor.project?.end_screen,
+  (projectId, version) => projectsApi.textCardUrl(projectId, 'end', version),
+  requestRedraw,
 )
 
 let animationFrame = 0
 let renderer: VerticalFrameRenderer | null = null
+let lastDrawnTime = -1
 
 function drawLoop(): void {
   const project = editor.project
-  if (renderer && project && layout.value && player.videoElement) {
+  const video = player.videoElement
+  if (renderer && project && layout.value && video) {
     const time = player.currentTime
-    renderer.draw({
-      video: player.videoElement,
-      scene: editor.sceneAt(time),
-      layout: layout.value,
-      overlay,
-      introImage,
-      introText: project.intro_text,
-      timeSeconds: time,
-      effects: project.effects,
-      effectImages: effectImages.value,
-    })
+    if (needsRedraw || player.isPlaying || time !== lastDrawnTime) {
+      needsRedraw = false
+      lastDrawnTime = time
+      renderer.draw({
+        video,
+        scene: editor.sceneAt(time),
+        layout: layout.value,
+        overlay,
+        introImage,
+        introText: project.intro_text,
+        endScreenImage,
+        endScreen: project.end_screen,
+        trim: editor.trim,
+        timeSeconds: time,
+        effects: project.effects,
+        effectImages: effectImages.value,
+      })
+    }
   }
   animationFrame = requestAnimationFrame(drawLoop)
 }
+
+// A seek finishes after the time changed: draw again once the new picture is there.
+watch(
+  () => player.videoElement,
+  (video, previous) => {
+    for (const event of ['seeked', 'loadeddata']) {
+      previous?.removeEventListener(event, requestRedraw)
+      video?.addEventListener(event, requestRedraw)
+    }
+  },
+  { immediate: true },
+)
 
 function percentOfHeight(pixels: number): string {
   return `${(pixels / (layout.value?.canvas_height ?? 1920)) * 100}%`
@@ -97,8 +110,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   cancelAnimationFrame(animationFrame)
-  clearTimeout(overlayTimer)
-  clearTimeout(introTimer)
+  for (const event of ['seeked', 'loadeddata']) player.videoElement?.removeEventListener(event, requestRedraw)
 })
 </script>
 

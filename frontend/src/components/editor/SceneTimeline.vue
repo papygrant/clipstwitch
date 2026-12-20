@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { assignTimelineRows, describeEffect } from '@/domain/effects'
+import { withTrimEnd, withTrimStart } from '@/domain/trim'
 import type { Effect } from '@/domain/types'
+import { usePointerDrag } from '@/composables/usePointerDrag'
 import { useEditorStore } from '@/stores/editorStore'
 import { usePlayerStore } from '@/stores/playerStore'
 
 const editor = useEditorStore()
 const player = usePlayerStore()
 const track = ref<HTMLElement | null>(null)
+// Drags are measured against the whole timeline, and applied once per displayed frame.
+const drag = usePointerDrag(() => track.value)
 
 const duration = computed(() => editor.project?.source.duration_seconds ?? 1)
 const currentSceneId = computed(() => editor.sceneAt(player.currentTime)?.id)
@@ -22,42 +26,43 @@ const effectRowCount = computed(() => Math.max(1, ...[...effectRows.value.values
 
 /** Select an effect, and let it be dragged along the timeline to change its start. */
 function startDraggingEffect(event: PointerEvent, effect: Effect): void {
-  event.stopPropagation()
   editor.selectEffect(effect.id)
-  const bounds = track.value?.getBoundingClientRect()
-  if (!bounds) return
-  const startX = event.clientX
   const initialStart = effect.start_seconds
   let moved = false
-  const onMove = (moveEvent: PointerEvent) => {
-    const deltaSeconds = ((moveEvent.clientX - startX) / bounds.width) * duration.value
-    if (!moved && Math.abs(moveEvent.clientX - startX) < 3) return
-    moved = true
-    const start = Math.min(Math.max(initialStart + deltaSeconds, 0), duration.value - effect.duration_seconds)
-    editor.updateEffect(effect.id, { start_seconds: Math.max(start, 0) })
-  }
-  window.addEventListener('pointermove', onMove)
-  window.addEventListener(
-    'pointerup',
+  drag.start(
+    event,
+    ({ deltaX }) => {
+      moved = true
+      const start = initialStart + deltaX * duration.value
+      editor.updateEffect(effect.id, {
+        start_seconds: Math.max(Math.min(start, duration.value - effect.duration_seconds), 0),
+      })
+    },
     () => {
-      window.removeEventListener('pointermove', onMove)
       if (!moved) player.seek(effect.start_seconds)
     },
-    { once: true },
   )
 }
 
-function seekFromPointer(event: PointerEvent): void {
-  const bounds = track.value?.getBoundingClientRect()
-  if (!bounds) return
-  player.seek(((event.clientX - bounds.left) / bounds.width) * duration.value)
+/** The white handles move the start and the end of the exported part. */
+function startDraggingTrim(event: PointerEvent, edge: 'start' | 'end'): void {
+  const initial = edge === 'start' ? editor.trim.start : editor.trim.end
+  drag.start(event, ({ deltaX }) => {
+    const seconds = initial + deltaX * duration.value
+    const trim = editor.project!.trim
+    editor.setTrim(
+      edge === 'start' ? withTrimStart(trim, seconds, duration.value) : withTrimEnd(trim, seconds, duration.value),
+    )
+    player.seek(edge === 'start' ? editor.trim.start : editor.trim.end)
+  })
 }
 
 function startScrubbing(event: PointerEvent): void {
-  seekFromPointer(event)
-  const onMove = (moveEvent: PointerEvent) => seekFromPointer(moveEvent)
-  window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', () => window.removeEventListener('pointermove', onMove), { once: true })
+  const bounds = track.value?.getBoundingClientRect()
+  if (!bounds) return
+  const startTime = ((event.clientX - bounds.left) / bounds.width) * duration.value
+  player.seek(startTime)
+  drag.start(event, ({ deltaX }) => player.seek(startTime + deltaX * duration.value))
 }
 </script>
 
@@ -97,6 +102,21 @@ function startScrubbing(event: PointerEvent): void {
         <i :class="describeEffect(effect.kind).icon" />
       </div>
     </div>
+    <!-- Outside the trim: darkened, not exported. -->
+    <div class="trim-shade" :style="{ left: 0, width: percent(editor.trim.start) }" />
+    <div class="trim-shade" :style="{ left: percent(editor.trim.end), right: 0 }" />
+    <div
+      class="trim-handle start"
+      :style="{ left: percent(editor.trim.start) }"
+      title="Début du clip (glisser)"
+      @pointerdown="startDraggingTrim($event, 'start')"
+    />
+    <div
+      class="trim-handle end"
+      :style="{ left: percent(editor.trim.end) }"
+      title="Fin du clip (glisser)"
+      @pointerdown="startDraggingTrim($event, 'end')"
+    />
     <div class="playhead" :style="{ left: percent(player.currentTime) }" />
   </div>
 </template>
@@ -188,6 +208,40 @@ function startScrubbing(event: PointerEvent): void {
 .effect-block.selected {
   outline: 2px solid #fff;
   outline-offset: -1px;
+}
+
+.trim-shade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgb(0 0 0 / 62%);
+  pointer-events: none;
+}
+
+.trim-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  margin-left: -5px;
+  background: #fff;
+  border-radius: 4px;
+  cursor: ew-resize;
+  z-index: 1;
+  box-shadow: 0 0 6px rgb(0 0 0 / 60%);
+  transition: transform 0.12s ease;
+}
+
+.trim-handle:hover {
+  transform: scaleX(1.4);
+}
+
+.trim-handle.start {
+  border-radius: 4px 0 0 4px;
+}
+
+.trim-handle.end {
+  border-radius: 0 4px 4px 0;
 }
 
 .playhead {

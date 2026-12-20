@@ -14,6 +14,9 @@ const video = ref<HTMLVideoElement | null>(null)
 
 const currentScene = computed(() => editor.sceneAt(player.currentTime))
 const layout = computed(() => editor.verticalLayout)
+const sourceWidth = computed(() => editor.project?.source.width ?? 1920)
+const sourceHeight = computed(() => editor.project?.source.height ?? 1080)
+const EXTRA_CAPTURE_COLOR = '#ff9f1c'
 const gameSlot = computed(() =>
   currentScene.value?.layout === 'split' ? layout.value?.game_slot : layout.value?.single_slot,
 )
@@ -60,6 +63,8 @@ onBeforeUnmount(() => {
           color="#00c8af"
           :target-aspect-ratio="aspectRatioOf(gameSlot)"
           :source-aspect-ratio="editor.sourceAspectRatio"
+          :source-width="sourceWidth"
+          :source-height="sourceHeight"
           :reference-element="stage"
           @update:rect="editor.updateSceneCrop(currentScene.id, 'game_crop', $event)"
         />
@@ -70,8 +75,23 @@ onBeforeUnmount(() => {
           color="#9146ff"
           :target-aspect-ratio="aspectRatioOf(layout.cam_slot)"
           :source-aspect-ratio="editor.sourceAspectRatio"
+          :source-width="sourceWidth"
+          :source-height="sourceHeight"
           :reference-element="stage"
           @update:rect="editor.updateSceneCrop(currentScene.id, 'cam_crop', $event)"
+        />
+        <CropRectangle
+          v-for="(capture, index) in currentScene.extra_captures"
+          :key="capture.id"
+          :rect="capture.source_crop"
+          :label="`Capture ${index + 1}`"
+          :color="EXTRA_CAPTURE_COLOR"
+          :target-aspect-ratio="null"
+          :source-aspect-ratio="editor.sourceAspectRatio"
+          :source-width="sourceWidth"
+          :source-height="sourceHeight"
+          :reference-element="stage"
+          @update:rect="editor.updateExtraCapture(currentScene.id, capture.id, { source_crop: $event })"
         />
       </template>
     </div>

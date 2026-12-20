@@ -9,9 +9,9 @@ from .domain.preferences import StoragePreferences
 from .jobs.job_manager import JobManager
 from .media.clip_downloader import ClipDownloader, YtDlpClipDownloader
 from .rendering.effects.assets import EffectAssetPreparer
-from .rendering.intro_text_renderer import IntroTextRenderer
 from .rendering.overlay_composer import OverlayComposer
 from .rendering.render_pipeline import VerticalVideoRenderer
+from .rendering.text_card_renderer import TextCardRenderer
 from .services.preferences_service import PreferencesService
 from .services.project_service import ProjectService
 from .services.template_service import TemplateService
@@ -34,7 +34,7 @@ class Container:
     media: MediaLibrary
     effect_assets: EffectAssetPreparer
     overlay_composer: OverlayComposer
-    intro_text_renderer: IntroTextRenderer
+    text_card_renderer: TextCardRenderer
 
 
 @dataclass(frozen=True)
@@ -85,5 +85,5 @@ def build_container(settings: Settings, tools: ExternalTools | None = None) -> C
         media=media,
         effect_assets=effect_assets,
         overlay_composer=overlay_composer,
-        intro_text_renderer=IntroTextRenderer(settings.fonts_dir),
+        text_card_renderer=TextCardRenderer(settings.fonts_dir),
     )

@@ -63,7 +63,7 @@ def test_full_editing_flow(client, moving_square_video):
     ).json()
     assert edited["branding"]["channel_name"] == "papy_grant"
     assert edited["intro_text"]["text"] == "Le boss final !"
-    for image in ("overlay.png", "intro.png"):
+    for image in ("overlay.png", "text-cards/intro.png", "text-cards/end.png"):
         assert client.get(f"/api/projects/{project['id']}/{image}").headers["content-type"] == "image/png"
 
     render_job = wait_for_job(client, client.post(f"/api/projects/{project['id']}/renders").json())

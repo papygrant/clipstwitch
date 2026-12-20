@@ -17,6 +17,7 @@ const scene = (start: number, end: number): Scene => ({
   end_seconds: end,
   layout: 'single',
   cam_crop: null,
+  extra_captures: [],
   game_crop: FULL,
 })
 

@@ -11,7 +11,10 @@ from pydantic import BaseModel, Field, model_validator
 from .geometry import NormalizedRect, fit_aspect_ratio
 from .layout import VerticalLayout, get_layout
 from .project import (
+    AudioSettings,
     BrandingStyle,
+    EndScreen,
+    ExtraCapture,
     FrameStyle,
     IntroText,
     Project,
@@ -23,15 +26,21 @@ from .project import (
 
 
 class CropPlacement(BaseModel):
-    """Where the cam and the game are taken from in the horizontal video."""
+    """Where the cam, the game and the extra captures are taken from in the horizontal video."""
 
     layout: SceneLayout = SceneLayout.SPLIT
     cam_crop: NormalizedRect | None = None
     game_crop: NormalizedRect
+    extra_captures: list[ExtraCapture] = Field(default_factory=list)
 
     @classmethod
     def of_scene(cls, scene: Scene) -> "CropPlacement":
-        return cls(layout=scene.layout, cam_crop=scene.cam_crop, game_crop=scene.game_crop)
+        return cls(
+            layout=scene.layout,
+            cam_crop=scene.cam_crop,
+            game_crop=scene.game_crop,
+            extra_captures=scene.extra_captures,
+        )
 
 
 class TemplatePart(BaseModel):
@@ -41,6 +50,12 @@ class TemplatePart(BaseModel):
     branding: bool = True
     frame: bool = True
     intro_text: bool = True
+    end_screen: bool = True
+    audio: bool = True
+
+
+# The parts copied as they are from a template to a project (the crops need refitting).
+COPIED_PARTS = ("branding", "frame", "intro_text", "end_screen", "audio")
 
 
 class LayoutTemplate(BaseModel):
@@ -53,10 +68,12 @@ class LayoutTemplate(BaseModel):
     branding: BrandingStyle | None = None
     frame: FrameStyle | None = None
     intro_text: IntroText | None = None
+    end_screen: EndScreen | None = None
+    audio: AudioSettings | None = None
 
     @model_validator(mode="after")
     def _check_not_empty(self) -> "LayoutTemplate":
-        saved_parts = (self.crop_placement, self.branding, self.frame, self.intro_text)
+        saved_parts = [self.crop_placement, *(getattr(self, part) for part in COPIED_PARTS)]
         if all(part is None for part in saved_parts):
             raise ValueError("Un modèle doit contenir au moins un réglage.")
         return self
@@ -74,16 +91,14 @@ def template_from_project(
         crop_placement=CropPlacement.of_scene(reference_scene)
         if parts.crop_placement and reference_scene
         else None,
-        branding=project.branding if parts.branding else None,
-        frame=project.frame if parts.frame else None,
-        intro_text=project.intro_text if parts.intro_text else None,
+        **{part: getattr(project, part) if getattr(parts, part) else None for part in COPIED_PARTS},
     )
 
 
 def apply_template(template: LayoutTemplate, project: Project) -> Project:
     """A copy of the project with the template's saved parts. Crops go to every scene."""
     changes: dict = {"updated_at": utc_now()}
-    for part_name in ("branding", "frame", "intro_text"):
+    for part_name in COPIED_PARTS:
         part = getattr(template, part_name)
         if part is not None:
             changes[part_name] = part.model_copy(deep=True)
@@ -112,5 +127,9 @@ def _place_crops(
             "layout": placement.layout,
             "cam_crop": cam_crop,
             "game_crop": fit_aspect_ratio(placement.game_crop, game_slot.aspect_ratio, source_aspect_ratio),
+            # Each scene gets its own copies, with their own ids.
+            "extra_captures": [
+                capture.model_copy(update={"id": new_id()}, deep=True) for capture in placement.extra_captures
+            ],
         }
     )

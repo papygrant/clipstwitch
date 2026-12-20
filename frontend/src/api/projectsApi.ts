@@ -1,5 +1,5 @@
 import { requestJson } from './http'
-import type { Job, Project, ProjectEdit } from '@/domain/types'
+import type { Job, Project, ProjectEdit, TextCardName } from '@/domain/types'
 
 const BASE = '/api/projects'
 
@@ -32,9 +32,9 @@ export const projectsApi = {
   overlayUrl: (projectId: string, version: string) =>
     `${BASE}/${projectId}/overlay.png?v=${encodeURIComponent(version)}`,
 
-  /** The intro text image, exactly as in the export. */
-  introTextUrl: (projectId: string, version: string) =>
-    `${BASE}/${projectId}/intro.png?v=${encodeURIComponent(version)}`,
+  /** The intro text or the end screen image, exactly as in the export. */
+  textCardUrl: (projectId: string, card: TextCardName, version: string) =>
+    `${BASE}/${projectId}/text-cards/${card}.png?v=${encodeURIComponent(version)}`,
 
   /** Picture of a text effect, rendered by the backend like in the export. */
   effectImageUrl: (projectId: string, effectId: string, version: string) =>

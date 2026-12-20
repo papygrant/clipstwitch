@@ -7,6 +7,8 @@ import { formatTime } from '@/domain/formatTime'
 import type { SceneLayout } from '@/domain/types'
 import { useEditorStore } from '@/stores/editorStore'
 import { usePlayerStore } from '@/stores/playerStore'
+import ClipTrimFields from './ClipTrimFields.vue'
+import ExtraCaptureFields from './ExtraCaptureFields.vue'
 
 // The detection job belongs to the editor page, which also starts it right after an import.
 defineProps<{ isDetecting: boolean }>()
@@ -35,7 +37,10 @@ const sceneNumber = computed(() => (editor.project && scene.value ? editor.proje
       @click="emit('detect')"
     />
 
-    <h3>Scène {{ sceneNumber }} / {{ editor.project.scenes.length }}</h3>
+    <h3>Début et fin du clip</h3>
+    <ClipTrimFields />
+
+    <h3 class="section-gap">Scène {{ sceneNumber }} / {{ editor.project.scenes.length }}</h3>
     <p class="muted">{{ formatTime(scene.start_seconds) }} → {{ formatTime(scene.end_seconds) }}</p>
 
     <div class="field">
@@ -66,6 +71,27 @@ const sceneNumber = computed(() => (editor.project && scene.value ? editor.proje
         @click="editor.deleteScene(scene.id)"
       />
     </div>
+
+    <h3 class="section-gap">Captures en plus</h3>
+    <p class="muted small">
+      Montre un autre endroit de l'image (score, chat, détail du jeu) où tu veux. Règle la zone avec le cadre orange
+      sur la vidéo source.
+    </p>
+    <ExtraCaptureFields
+      v-for="(capture, index) in scene.extra_captures"
+      :key="capture.id"
+      :capture="capture"
+      :label="`Capture ${index + 1}`"
+      @update="editor.updateExtraCapture(scene.id, capture.id, $event)"
+      @remove="editor.removeExtraCapture(scene.id, capture.id)"
+    />
+    <Button
+      label="Ajouter une capture"
+      icon="pi pi-plus"
+      severity="secondary"
+      size="small"
+      @click="editor.addExtraCapture(scene.id)"
+    />
   </div>
 </template>
 
@@ -77,6 +103,16 @@ const sceneNumber = computed(() => (editor.project && scene.value ? editor.proje
 
 h3 {
   margin: 0 0 0.2rem;
+}
+
+.section-gap {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.small {
+  font-size: 0.8rem;
 }
 
 .hint {
