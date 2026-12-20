@@ -25,7 +25,26 @@ Tout tourne sur ton PC : aucune vidéo n'est envoyée sur Internet.
 
 ## 1. Installation (Windows)
 
-### Prérequis
+### Le plus simple : l'installateur
+
+1. Télécharge **`ClipsTwitch-Setup.exe`** dans la page
+   [Releases](https://github.com/papygrant/clipstwitch/releases) du dépôt.
+2. Double-clique dessus. Pas besoin de droits administrateur, ni d'installer Python, Node.js ou
+   FFmpeg : tout est dedans, y compris les bibliothèques CUDA pour Whisper.
+3. Lance **ClipsTwitch** depuis le menu Démarrer ou le raccourci du Bureau. Une fenêtre noire
+   s'ouvre (le serveur), puis ton navigateur sur l'interface. Pour quitter, ferme la fenêtre noire.
+
+Si Windows affiche « Windows a protégé votre ordinateur », clique sur **Informations
+complémentaires → Exécuter quand même** : l'installateur n'est pas signé numériquement.
+
+L'installateur est gros (environ 1 à 1,5 Go) à cause des bibliothèques CUDA. Tes projets, réglages
+et modèles téléchargés sont rangés dans `%LOCALAPPDATA%\ClipsTwitch` et restent en place après une
+désinstallation ou une mise à jour. Pour mettre à jour, installe simplement la nouvelle version
+par-dessus.
+
+### Depuis le code source (pour développer)
+
+#### Prérequis
 
 | Outil | Version | Vérifier dans un terminal |
 |---|---|---|
@@ -41,7 +60,7 @@ Avec winget : `winget install Python.Python.3.12 OpenJS.NodeJS.LTS Gyan.FFmpeg G
 > (`nvidia-cublas-cu12`, `nvidia-cudnn-cu12`) sont installées par `pip` avec le reste, et l'outil les
 > trouve tout seul.
 
-### Installer l'outil
+#### Installer l'outil
 
 1. Récupère le code : `git clone https://github.com/papygrant/clipstwitch.git`
 2. Double-clique sur **`installer.bat`** (à refaire après chaque mise à jour du code).
@@ -99,7 +118,8 @@ ne supprime jamais tes vidéos.
 
 ### Options avancées
 
-Crée un fichier `backend/.env` pour changer les réglages techniques :
+Crée un fichier `backend/.env` (version code source) ou `%LOCALAPPDATA%\ClipsTwitch\settings.env`
+(version installée) pour changer les réglages techniques :
 
 ```ini
 CLIPSTWITCH_WHISPER_MODEL=large-v3-turbo   # tiny, base, small, medium, large-v3...
@@ -113,7 +133,7 @@ CLIPSTWITCH_WORKSPACE_DIR=D:\ClipsTwitch\projets
 
 | Problème | Solution |
 |---|---|
-| « Serveur injoignable » | La fenêtre « ClipsTwitch - serveur » doit être ouverte ; lis l'erreur qu'elle affiche. |
+| « Serveur injoignable » | La fenêtre du serveur (noire) doit être ouverte ; lis l'erreur qu'elle affiche. |
 | `ffmpeg` introuvable | Réinstalle FFmpeg (`winget install Gyan.FFmpeg`) puis ouvre un nouveau terminal. |
 | Whisper lent | Il tourne sur le processeur : vérifie `nvidia-smi` et relance `installer.bat`. |
 | Encodeur GPU indisponible | L'outil repasse tout seul sur le processeur (plus lent, même qualité). |
@@ -143,6 +163,8 @@ backend/                       Serveur Python (FastAPI)
     services/                  Cas d'usage : ce que l'interface peut demander
     api/                       Routes HTTP : traduisent le HTTP en appels de services, rien de plus
     container.py               Le seul endroit où l'on choisit les implémentations concrètes
+    runtime.py                 Où sont les fichiers : code source ou application installée
+    desktop.py                 Point d'entrée de ClipsTwitch.exe (serveur + ouverture du navigateur)
   tests/                       Tests automatisés (pytest)
 
 frontend/                      Interface (Vue 3 + TypeScript + PrimeVue)
@@ -154,6 +176,8 @@ frontend/                      Interface (Vue 3 + TypeScript + PrimeVue)
     preview/                   Dessin de l'aperçu vertical (mêmes calculs que l'export)
     components/                Composants d'affichage, regroupés par écran
     views/                     Pages : projets, éditeur, réglages
+
+packaging/windows/             Fabrication de l'installateur ClipsTwitch-Setup.exe
 ```
 
 ### Les règles qui gardent le code stable
@@ -184,6 +208,24 @@ frontend/                      Interface (Vue 3 + TypeScript + PrimeVue)
 | Un autre élément affiché quelques secondes (ex. texte de fin) | Un renderer d'image dans `rendering/` (comme `intro_text_renderer.py`), ajouté aux `OverlayImage` dans `render_pipeline.py` avec ses horaires |
 | Un nouvel onglet dans l'éditeur | Un composant dans `components/editor/` ajouté aux `Tabs` de `views/EditorView.vue` |
 
+### Fabriquer l'installateur Windows
+
+Tout est dans `packaging/windows/` :
+
+| Fichier | Rôle |
+|---|---|
+| `build.ps1` | Enchaîne tout : interface (`npm run build`), environnement Python, FFmpeg, PyInstaller, Inno Setup. |
+| `clipstwitch.spec` | Recette PyInstaller : ce qui part dans l'application (interface, polices, cadres, FFmpeg, CUDA). |
+| `installer.iss` | Recette Inno Setup : raccourcis, dossier d'installation, désinstallation. |
+
+GitHub le construit sur une machine Windows (`.github/workflows/windows-installer.yml`) :
+pousser un tag `v0.2.0` publie `ClipsTwitch-Setup.exe` dans les Releases ; une PR qui touche
+l'empaquetage le garde comme artefact téléchargeable.
+
+En mode application, `ClipsTwitch.exe` lance `clipstwitch/desktop.py` : le serveur sert aussi
+l'interface déjà construite (`api/frontend.py`), puis le navigateur s'ouvre. Les chemins (dossier de
+l'application ou code source) sont décidés à un seul endroit : `clipstwitch/runtime.py`.
+
 ### Lancer les tests
 
 ```bat
@@ -203,4 +245,6 @@ npm run typecheck
   marque de Twitch (Roobert) n'est pas libre.
 - Twitch et son logo sont des marques de Twitch Interactive, Inc. : le logo sert ici uniquement à
   signaler ta propre chaîne.
+- FFmpeg (build [BtbN](https://github.com/BtbN/FFmpeg-Builds), licence GPL) est livré tel quel
+  dans l'installateur, avec sa licence.
 - PrimeVue est utilisé en version 4 (licence MIT). La version 5 demande une clé de licence.

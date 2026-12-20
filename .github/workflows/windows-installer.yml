@@ -1,0 +1,75 @@
+# Builds ClipsTwitch-Setup.exe on a Windows machine.
+# - A tag "v1.2.3" publishes the installer in the repository's Releases page.
+# - A pull request that touches the packaging, or a manual run, keeps it as a downloadable artifact.
+name: Installateur Windows
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "packaging/windows/**"
+      - ".github/workflows/windows-installer.yml"
+      - "backend/pyproject.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Installer Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $version = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart("v") } else { "0.0.0-dev" }
+          "value=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Construire l'installateur
+        shell: pwsh
+        run: ./packaging/windows/build.ps1 -AppVersion "${{ steps.version.outputs.value }}"
+
+      - name: Vérifier que l'application démarre
+        shell: pwsh
+        run: |
+          $app = Start-Process -FilePath packaging/windows/output/dist/ClipsTwitch/ClipsTwitch.exe -PassThru -NoNewWindow
+          $ready = $false
+          foreach ($attempt in 1..60) {
+            Start-Sleep -Seconds 2
+            try { Invoke-WebRequest http://127.0.0.1:8765/api/layouts -UseBasicParsing | Out-Null; $ready = $true; break } catch {}
+          }
+          $page = if ($ready) { Invoke-WebRequest http://127.0.0.1:8765/ -UseBasicParsing } else { $null }
+          Stop-Process -Id $app.Id -Force
+          if (-not $ready) { throw "L'application n'a pas répondu" }
+          if ($page.Content -notmatch "<div id=`"app`"") { throw "L'interface n'est pas servie" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClipsTwitch-Setup
+          path: packaging/windows/output/ClipsTwitch-Setup.exe
+          retention-days: 14
+
+      - name: Publier dans les Releases
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: packaging/windows/output/ClipsTwitch-Setup.exe
+          generate_release_notes: true

@@ -19,3 +19,7 @@ frontend/*.tsbuildinfo
 # Divers
 .DS_Store
 Thumbs.db
+
+# Installateur Windows (packaging/windows/build.ps1)
+packaging/windows/output/
+packaging/windows/ffmpeg/
