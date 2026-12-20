@@ -6,6 +6,7 @@ import sys
 import threading
 from pathlib import Path
 
+from ..runtime import bundle_dir, is_packaged_application
 from .transcriber import ProgressCallback, TranscribedWord
 
 logger = logging.getLogger(__name__)
@@ -74,17 +75,25 @@ class FasterWhisperTranscriber:
 
 
 def _expose_pip_cuda_libraries() -> None:
-    """Let CTranslate2 find the CUDA DLLs installed by pip (nvidia-cublas-cu12, nvidia-cudnn-cu12).
+    """Let CTranslate2 find the CUDA DLLs shipped as pip packages (nvidia-cublas-cu12, nvidia-cudnn-cu12).
 
-    On Windows these DLLs live in site-packages/nvidia/*/bin, which is not on the DLL search path.
+    On Windows these DLLs live in <site-packages or application folder>/nvidia/*/bin, which is
+    not on the DLL search path.
     """
     if sys.platform != "win32":
         return
-    try:
-        import nvidia  # namespace package created by the nvidia-* wheels
-    except ImportError:
-        return
-    for package_root in map(Path, nvidia.__path__):
+    for package_root in _nvidia_package_roots():
         for dll_dir in package_root.glob("*/bin"):
             os.add_dll_directory(str(dll_dir))
             os.environ["PATH"] = f"{dll_dir}{os.pathsep}{os.environ['PATH']}"
+
+
+def _nvidia_package_roots() -> list[Path]:
+    roots = [bundle_dir() / "nvidia"] if is_packaged_application() else []
+    try:
+        import nvidia  # namespace package created by the nvidia-* wheels
+
+        roots += [Path(path) for path in nvidia.__path__]
+    except ImportError:
+        pass
+    return [root for root in roots if root.is_dir()]

@@ -5,18 +5,31 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-BACKEND_ROOT = Path(__file__).resolve().parent.parent
+from .runtime import (
+    bundle_dir,
+    bundled_tool,
+    default_frontend_dist_dir,
+    default_models_dir,
+    default_workspace_dir,
+    user_data_dir,
+)
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="CLIPSTWITCH_", env_file=".env", extra="ignore")
+    # Settings come from CLIPSTWITCH_* environment variables, then from a .env file
+    # (next to the code, or in the user data folder for the installed application).
+    model_config = SettingsConfigDict(
+        env_prefix="CLIPSTWITCH_", env_file=(".env", user_data_dir() / "settings.env"), extra="ignore"
+    )
 
-    workspace_dir: Path = BACKEND_ROOT.parent / "workspace"
-    assets_dir: Path = BACKEND_ROOT / "assets"
-    models_dir: Path = BACKEND_ROOT / "models"
+    workspace_dir: Path = default_workspace_dir()
+    assets_dir: Path = bundle_dir() / "assets"
+    models_dir: Path = default_models_dir()
+    # Built interface served by the backend; absent in development (Vite serves it).
+    frontend_dist_dir: Path = default_frontend_dist_dir()
 
-    ffmpeg_binary: str = "ffmpeg"
-    ffprobe_binary: str = "ffprobe"
+    ffmpeg_binary: str = bundled_tool("ffmpeg")
+    ffprobe_binary: str = bundled_tool("ffprobe")
     # Hardware video encoder: "h264_nvenc" on NVIDIA GPUs, "libx264" everywhere else.
     video_encoder: str = "h264_nvenc"
 

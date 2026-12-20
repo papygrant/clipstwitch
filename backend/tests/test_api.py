@@ -26,7 +26,13 @@ from .fakes import BrightSquareFaceDetector, CopyingClipDownloader, ScriptedTran
 
 @pytest.fixture
 def client(tmp_path, moving_square_video):
-    settings = Settings(workspace_dir=tmp_path / "workspace", video_encoder="libx264")
+    dist_dir = tmp_path / "dist"
+    (dist_dir / "assets").mkdir(parents=True)
+    (dist_dir / "index.html").write_text("<html>ClipsTwitch</html>")
+    (dist_dir / "assets" / "app.js").write_text("console.log('ok')")
+    settings = Settings(
+        workspace_dir=tmp_path / "workspace", video_encoder="libx264", frontend_dist_dir=dist_dir
+    )
     default_folders = StoragePreferences(
         sources_dir=tmp_path / "horizontal", exports_dir=tmp_path / "vertical"
     )
@@ -132,3 +138,11 @@ def test_import_from_a_clip_link_creates_a_project(client):
 
 def test_unknown_project_returns_404(client):
     assert client.get("/api/projects/inconnu").status_code == 404
+
+
+def test_the_built_interface_is_served_with_the_api(client):
+    assert "ClipsTwitch" in client.get("/").text
+    assert "ClipsTwitch" in client.get("/projects/abc").text  # handled by the Vue router
+    assert client.get("/assets/app.js").text == "console.log('ok')"
+    assert client.get("/assets/fonts/Inter-Black.ttf").status_code == 200
+    assert client.get("/api/inconnu").status_code == 404
