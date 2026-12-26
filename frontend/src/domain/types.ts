@@ -40,6 +40,12 @@ export interface ExtraCapture {
   border_color: string
 }
 
+/** Where a crop sits in its slot when its shape leaves room: 0 = left / top, 1 = right / bottom. */
+export interface SlotAlignment {
+  x: number
+  y: number
+}
+
 export interface Scene {
   id: string
   start_seconds: number
@@ -47,6 +53,8 @@ export interface Scene {
   layout: SceneLayout
   cam_crop: NormalizedRect | null
   game_crop: NormalizedRect
+  cam_alignment: SlotAlignment
+  game_alignment: SlotAlignment
   extra_captures: ExtraCapture[]
 }
 
@@ -324,6 +332,8 @@ export interface CropPlacement {
   layout: SceneLayout
   cam_crop: NormalizedRect | null
   game_crop: NormalizedRect
+  cam_alignment: SlotAlignment
+  game_alignment: SlotAlignment
   extra_captures: ExtraCapture[]
 }
 

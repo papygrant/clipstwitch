@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { aspectRatioOf } from '@/domain/geometry'
 import { useEditorStore } from '@/stores/editorStore'
 import { usePlayerStore } from '@/stores/playerStore'
 import CropRectangle from './CropRectangle.vue'
@@ -17,9 +16,6 @@ const layout = computed(() => editor.verticalLayout)
 const sourceWidth = computed(() => editor.project?.source.width ?? 1920)
 const sourceHeight = computed(() => editor.project?.source.height ?? 1080)
 const EXTRA_CAPTURE_COLOR = '#ff9f1c'
-const gameSlot = computed(() =>
-  currentScene.value?.layout === 'split' ? layout.value?.game_slot : layout.value?.single_slot,
-)
 
 // Follow the playhead at display rate (the "timeupdate" event only fires a few times per second).
 let animationFrame = 0
@@ -56,13 +52,11 @@ onBeforeUnmount(() => {
         @pause="player.onVideoPause()"
         @loadedmetadata="player.duration = video?.duration ?? 0"
       />
-      <template v-if="currentScene && layout && gameSlot">
+      <template v-if="currentScene && layout">
         <CropRectangle
           :rect="currentScene.game_crop"
           :label="currentScene.layout === 'split' ? 'Jeu' : 'Plein cadre'"
           color="#00c8af"
-          :target-aspect-ratio="aspectRatioOf(gameSlot)"
-          :source-aspect-ratio="editor.sourceAspectRatio"
           :source-width="sourceWidth"
           :source-height="sourceHeight"
           :reference-element="stage"
@@ -73,8 +67,6 @@ onBeforeUnmount(() => {
           :rect="currentScene.cam_crop"
           label="Cam"
           color="#9146ff"
-          :target-aspect-ratio="aspectRatioOf(layout.cam_slot)"
-          :source-aspect-ratio="editor.sourceAspectRatio"
           :source-width="sourceWidth"
           :source-height="sourceHeight"
           :reference-element="stage"
@@ -86,8 +78,6 @@ onBeforeUnmount(() => {
           :rect="capture.source_crop"
           :label="`Capture ${index + 1}`"
           :color="EXTRA_CAPTURE_COLOR"
-          :target-aspect-ratio="null"
-          :source-aspect-ratio="editor.sourceAspectRatio"
           :source-width="sourceWidth"
           :source-height="sourceHeight"
           :reference-element="stage"

@@ -16,7 +16,8 @@ TikTok, Instagram Reels et YouTube Shorts :
 - **captures en plus** : un autre endroit de l'image (score, chat…) placé où tu veux ;
 - **son soigné** : volume égalisé pour les plateformes, musique de fond qui baisse quand tu parles ;
 - **retouches manuelles** : déplacer les cadres de capture (à la souris ou aux flèches du clavier)
-  ou les redimensionner par n'importe lequel des 4 coins, couper ou supprimer une scène, passer une
+  ou les redimensionner librement par un coin ou un côté, les déplacer aussi sur l'aperçu vertical,
+  couper ou supprimer une scène, passer une
   scène en « plein cadre », changer le style du bandeau, **annuler / rétablir** (Ctrl+Z / Ctrl+Y) ;
 - **aperçu vertical en direct**, avec les zones masquées par l'interface de TikTok, Reels et Shorts ;
 - **import par lien** : colle simplement le lien d'un clip Twitch ;
@@ -88,8 +89,11 @@ npm run dev
 
 1. **Importer** : glisse une vidéo dans la page d'accueil, ou colle le lien d'un clip Twitch.
 2. **Vérifier les scènes** : la détection de la cam se lance toute seule (et se relance depuis l'onglet *Scène*). Sur la vidéo source, le cadre
-   violet est la cam et le cadre vert le jeu. Fais glisser un cadre pour le déplacer, et n'importe
-   lequel de ses 4 coins pour le redimensionner (les proportions restent bonnes automatiquement).
+   violet est la cam et le cadre vert le jeu. Fais glisser un cadre pour le déplacer, et un de ses
+   coins ou de ses côtés pour le redimensionner, dans la forme que tu veux. L'image n'est jamais
+   déformée : si sa forme ne remplit pas sa zone de la vidéo verticale, le reste est noir, et tu
+   peux la faire glisser dans sa zone directement sur l'aperçu vertical (les captures en plus
+   aussi, n'importe où).
    - La cam change de place ? Place la vidéo au bon instant et clique **« Couper la scène ici »**
      (raccourci **S**), puis recadre la nouvelle scène.
    - Pas de cam dans une scène, ou cam plein écran ? Choisis **« Plein cadre »**.
@@ -101,7 +105,7 @@ npm run dev
    - **Captures en plus** (onglet *Scène*) : **« Ajouter une capture »**, place le cadre orange sur la
      zone à montrer, puis règle sa taille, sa position et sa bordure.
    - Une erreur ? **Ctrl+Z** annule, **Ctrl+Y** rétablit (ou les flèches à côté du nom du clip).
-3. **Textes** : coche « Texte d'intro » et/ou « Écran de fin », écris ton texte (Entrée pour aller
+3. **Textes** : coche « Texte d'intro » et/ou « Texte de fin », écris ton texte (Entrée pour aller
    à la ligne), puis règle sa durée, sa position (boutons En haut / Au milieu / En bas ou curseurs),
    sa taille et ses couleurs. « Revoir l'intro » et « Revoir la fin » rejouent le passage.
 4. **Effets** : place le curseur au bon moment, puis choisis un effet dans l'onglet *Effets* :
@@ -126,7 +130,7 @@ npm run dev
    leur forme, les bords s'étirent).
 7. **Modèles** : une fois un clip bien réglé, bouton **Modèles** au-dessus de l'aperçu → donne un
    nom (ex. « Cam en haut à droite »), coche ce qu'il faut garder (cadres de capture et captures en plus,
-   bandeau, cadre, intro, écran de fin, son) puis **« Enregistrer le modèle »**. Sur un autre clip, **« Appliquer à ce clip »**
+   bandeau, cadre, intro, texte de fin, son) puis **« Enregistrer le modèle »**. Sur un autre clip, **« Appliquer à ce clip »**
    reprend tout d'un coup. Les cadres de capture sont pris dans la scène affichée et posés sur
    toutes les scènes du clip ; relancer la détection automatique les remplace.
 8. **Export** : bouton **Export** au-dessus de l'aperçu → **« Exporter la vidéo verticale »**. Tu

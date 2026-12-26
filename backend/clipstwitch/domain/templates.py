@@ -8,8 +8,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, model_validator
 
-from .geometry import NormalizedRect, fit_aspect_ratio
-from .layout import VerticalLayout, get_layout
+from .geometry import NormalizedRect
+from .layout import get_layout
 from .project import (
     AudioSettings,
     BrandingStyle,
@@ -23,6 +23,7 @@ from .project import (
     new_id,
     utc_now,
 )
+from .slot_placement import SlotAlignment
 
 
 class CropPlacement(BaseModel):
@@ -31,6 +32,8 @@ class CropPlacement(BaseModel):
     layout: SceneLayout = SceneLayout.SPLIT
     cam_crop: NormalizedRect | None = None
     game_crop: NormalizedRect
+    cam_alignment: SlotAlignment = Field(default_factory=SlotAlignment)
+    game_alignment: SlotAlignment = Field(default_factory=SlotAlignment)
     extra_captures: list[ExtraCapture] = Field(default_factory=list)
 
     @classmethod
@@ -39,6 +42,8 @@ class CropPlacement(BaseModel):
             layout=scene.layout,
             cam_crop=scene.cam_crop,
             game_crop=scene.game_crop,
+            cam_alignment=scene.cam_alignment,
+            game_alignment=scene.game_alignment,
             extra_captures=scene.extra_captures,
         )
 
@@ -54,7 +59,7 @@ class TemplatePart(BaseModel):
     audio: bool = True
 
 
-# The parts copied as they are from a template to a project (the crops need refitting).
+# The parts copied as they are from a template to a project (the crops go to every scene).
 COPIED_PARTS = ("branding", "frame", "intro_text", "end_screen", "audio")
 
 
@@ -105,28 +110,19 @@ def apply_template(template: LayoutTemplate, project: Project) -> Project:
     if template.crop_placement is not None:
         layout = get_layout(template.layout_id)
         changes["layout_id"] = layout.id
-        changes["scenes"] = [
-            _place_crops(scene, template.crop_placement, layout, project.source.aspect_ratio)
-            for scene in project.scenes
-        ]
+        changes["scenes"] = [_place_crops(scene, template.crop_placement) for scene in project.scenes]
     return project.model_copy(update=changes)
 
 
-def _place_crops(
-    scene: Scene, placement: CropPlacement, layout: VerticalLayout, source_aspect_ratio: float
-) -> Scene:
-    """Apply the saved crops, refitted so they keep the right proportions on this video."""
-    game_slot = layout.single_slot if placement.layout is SceneLayout.SINGLE else layout.game_slot
-    cam_crop = (
-        fit_aspect_ratio(placement.cam_crop, layout.cam_slot.aspect_ratio, source_aspect_ratio)
-        if placement.cam_crop is not None
-        else None
-    )
+def _place_crops(scene: Scene, placement: CropPlacement) -> Scene:
+    """Apply the saved crops as they are: any shape fits its slot (see slot_placement)."""
     return scene.model_copy(
         update={
             "layout": placement.layout,
-            "cam_crop": cam_crop,
-            "game_crop": fit_aspect_ratio(placement.game_crop, game_slot.aspect_ratio, source_aspect_ratio),
+            "cam_crop": placement.cam_crop,
+            "game_crop": placement.game_crop,
+            "cam_alignment": placement.cam_alignment,
+            "game_alignment": placement.game_alignment,
             # Each scene gets its own copies, with their own ids.
             "extra_captures": [
                 capture.model_copy(update={"id": new_id()}, deep=True) for capture in placement.extra_captures

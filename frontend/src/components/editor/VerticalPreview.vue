@@ -13,6 +13,7 @@ import { VerticalFrameRenderer } from '@/preview/verticalFrameRenderer'
 import { useEditorStore } from '@/stores/editorStore'
 import { useLayoutStore } from '@/stores/layoutStore'
 import { usePlayerStore } from '@/stores/playerStore'
+import PreviewDragLayer from './PreviewDragLayer.vue'
 
 const editor = useEditorStore()
 const player = usePlayerStore()
@@ -127,6 +128,7 @@ onBeforeUnmount(() => {
     <div class="phone-area">
       <div class="phone-frame">
         <canvas ref="canvas" :width="layout.canvas_width" :height="layout.canvas_height" />
+        <PreviewDragLayer :layout="layout" />
         <div v-if="safeZone" class="safe-zone-overlay">
           <div class="ui-area" :style="{ top: 0, left: 0, right: 0, height: percentOfHeight(safeZone.top) }" />
           <div class="ui-area" :style="{ bottom: 0, left: 0, right: 0, height: percentOfHeight(safeZone.bottom) }" />

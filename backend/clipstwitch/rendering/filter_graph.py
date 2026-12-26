@@ -25,6 +25,7 @@ from ..domain.layout import CanvasSlot, VerticalLayout
 from ..domain.playback_timeline import output_duration, playback_segments
 from ..domain.project import AudioSettings, ExtraCapture, Scene, SceneLayout, SourceVideo
 from ..domain.scene_transitions import scene_transitions
+from ..domain.slot_placement import contained_placement, fills_slot
 from .effects.assets import PreparedEffectAssets
 from .effects.audio_effects import AudioSources, build_audio
 from .effects.content_effects import apply_content_effects
@@ -174,17 +175,19 @@ def _scene_chain(index: int, scene: Scene, source: SourceVideo, layout: Vertical
     )
     # Each part (background, cam, game, extra captures) is cropped from its own copy of the scene.
     if scene.layout is SceneLayout.SPLIT and scene.cam_crop is not None:
-        parts = [
-            ("cam", _crop_into_slot(scene.cam_crop, layout.cam_slot, source), _overlay_at(layout.cam_slot)),
-            (
-                "game",
-                _crop_into_slot(scene.game_crop, layout.game_slot, source),
-                _overlay_at(layout.game_slot),
-            ),
+        slots = [
+            ("cam", scene.cam_crop, layout.cam_slot, scene.cam_alignment),
+            ("game", scene.game_crop, layout.game_slot, scene.game_alignment),
         ]
     else:
-        single = _crop_into_slot(scene.game_crop, layout.single_slot, source)
-        parts = [("main", single, _overlay_at(layout.single_slot))]
+        slots = [("main", scene.game_crop, layout.single_slot, scene.game_alignment)]
+    parts = []
+    black_fills = []
+    for name, crop, slot, alignment in slots:
+        placement = contained_placement(crop, source.width, source.height, slot, alignment)
+        parts.append((name, _crop_to_size(crop, placement, source), _overlay_at(placement)))
+        if not fills_slot(placement, slot):
+            black_fills.append(_black_box(slot))
     for capture_index, capture in enumerate(scene.extra_captures):
         filters, position = _extra_capture_filters(capture, source, layout)
         parts.append((f"extra{capture_index}", filters, position))
@@ -192,7 +195,7 @@ def _scene_chain(index: int, scene: Scene, source: SourceVideo, layout: Vertical
     copies = "".join(f"[{label}_{name}]" for name, _, _ in parts)
     chains = [
         f"{trimmed},split={len(parts) + 1}[{label}_bg]{copies}",
-        f"[{label}_bg]{_background_filters(source, layout)}[{label}_with_bg]",
+        f"[{label}_bg]{','.join([_background_filters(source, layout), *black_fills])}[{label}_with_bg]",
     ]
     composed = f"{label}_with_bg"
     for name, filters, position in parts:
@@ -228,14 +231,18 @@ def _overlay_at(slot: CanvasSlot) -> str:
     return f"overlay={slot.x}:{slot.y}"
 
 
-def _crop_into_slot(crop: NormalizedRect, slot: CanvasSlot, source: SourceVideo) -> str:
-    """Crop the source (forced to the slot's aspect ratio) and scale it to the slot."""
-    fitted = fit_aspect_ratio(crop, slot.aspect_ratio, source.aspect_ratio)
-    pixels = fitted.to_pixels(source.width, source.height)
+def _crop_to_size(crop: NormalizedRect, placement: CanvasSlot, source: SourceVideo) -> str:
+    """Crop the source and scale it to its place in the slot (its proportions are kept)."""
+    pixels = crop.to_pixels(source.width, source.height)
     return (
         f"crop={pixels.width}:{pixels.height}:{pixels.x}:{pixels.y},"
-        f"scale={slot.width}:{slot.height}:flags=lanczos"
+        f"scale={placement.width}:{placement.height}:flags=lanczos"
     )
+
+
+def _black_box(slot: CanvasSlot) -> str:
+    """The slot painted black, behind a crop that does not fill it."""
+    return f"drawbox=x={slot.x}:y={slot.y}:w={slot.width}:h={slot.height}:color=black:t=fill"
 
 
 def _background_filters(source: SourceVideo, layout: VerticalLayout) -> str:

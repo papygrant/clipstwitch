@@ -16,6 +16,7 @@ import type {
   FrameStyle,
   IntroText,
   NormalizedRect,
+  SlotAlignment,
   Project,
   ProjectEdit,
   Scene,
@@ -96,6 +97,15 @@ export const useEditorStore = defineStore('editor', () => {
 
   function updateSceneCrop(sceneId: string, cropKind: 'cam_crop' | 'game_crop', crop: NormalizedRect): void {
     replaceScene(sceneId, (scene) => ({ ...scene, [cropKind]: crop }))
+  }
+
+  /** Moves the cam or the game inside its slot of the vertical video. */
+  function updateSceneAlignment(
+    sceneId: string,
+    alignmentKind: 'cam_alignment' | 'game_alignment',
+    alignment: SlotAlignment,
+  ): void {
+    replaceScene(sceneId, (scene) => ({ ...scene, [alignmentKind]: alignment }))
   }
 
   // --- extra captures (one more part of the source, placed anywhere) ----------------------
@@ -317,6 +327,7 @@ export const useEditorStore = defineStore('editor', () => {
     reload,
     sceneAt,
     updateSceneCrop,
+    updateSceneAlignment,
     addExtraCapture,
     updateExtraCapture,
     removeExtraCapture,

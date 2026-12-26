@@ -12,6 +12,7 @@ from .frames import DEFAULT_FRAME_ID
 from .geometry import NormalizedRect
 from .layout import DEFAULT_LAYOUT_ID
 from .project_ids import new_id, utc_now
+from .slot_placement import SlotAlignment
 
 
 class SourceVideo(BaseModel):
@@ -58,6 +59,9 @@ class Scene(BaseModel):
     layout: SceneLayout = SceneLayout.SPLIT
     cam_crop: NormalizedRect | None = None
     game_crop: NormalizedRect
+    # Where the cam and the game sit in their slot when their shape leaves room (see slot_placement).
+    cam_alignment: SlotAlignment = Field(default_factory=SlotAlignment)
+    game_alignment: SlotAlignment = Field(default_factory=SlotAlignment)
     extra_captures: list[ExtraCapture] = Field(default_factory=list)
 
     @model_validator(mode="after")

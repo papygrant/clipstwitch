@@ -56,7 +56,8 @@ const sceneNumber = computed(() => (editor.project && scene.value ? editor.proje
     </div>
 
     <Message severity="secondary" size="small" class="hint">
-      Déplace les cadres sur la vidéo source, et tire n'importe quel coin pour les redimensionner. Quand la cam change de place,
+      Déplace les cadres sur la vidéo source, et tire un coin ou un côté pour les redimensionner. Si un cadre ne remplit pas sa
+      zone, le reste est noir : fais-le glisser sur l'aperçu vertical pour le placer. Quand la cam change de place,
       mets la vidéo à cet instant et clique « Couper la scène ici ».
     </Message>
 
