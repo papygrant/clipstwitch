@@ -40,10 +40,10 @@ function replayEndScreen(): void {
 
     <section>
       <div class="field-row">
-        <h3>Écran de fin</h3>
+        <h3>Texte de fin</h3>
         <ToggleSwitch
           :model-value="editor.project.end_screen.enabled"
-          aria-label="Afficher l'écran de fin"
+          aria-label="Afficher le texte de fin"
           @update:model-value="editor.updateEndScreen({ enabled: $event })"
         />
       </div>

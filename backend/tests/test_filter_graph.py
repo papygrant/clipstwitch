@@ -1,4 +1,4 @@
-from clipstwitch.domain.geometry import NormalizedRect, fit_aspect_ratio
+from clipstwitch.domain.geometry import NormalizedRect
 from clipstwitch.domain.layout import CLASSIC_LAYOUT
 from clipstwitch.domain.project import Scene, SceneLayout, SourceVideo
 from clipstwitch.rendering.filter_graph import OverlayImage, OverlayInputs, build_filter_graph
@@ -26,10 +26,15 @@ def test_each_scene_is_trimmed_composed_then_concatenated_under_the_banner():
 
     assert "trim=start=0.000:end=4.000" in graph
     assert "trim=start=4.000:end=10.000" in graph
-    cam_crop = fit_aspect_ratio(scenes[0].cam_crop, CLASSIC_LAYOUT.cam_slot.aspect_ratio, SOURCE.aspect_ratio)
-    cam_pixels = cam_crop.to_pixels(SOURCE.width, SOURCE.height)
-    assert f"crop={cam_pixels.width}:{cam_pixels.height}:{cam_pixels.x}:{cam_pixels.y}" in graph
-    assert f"scale={CLASSIC_LAYOUT.cam_slot.width}:{CLASSIC_LAYOUT.cam_slot.height}" in graph
+    # The cam crop is used as drawn (480x270 pixels): wider than its slot, it fills its width,
+    # is centred, and the slot is black above and below it.
+    cam_slot = CLASSIC_LAYOUT.cam_slot
+    assert "crop=480:270:0:756" in graph
+    assert f"scale={cam_slot.width}:608" in graph
+    assert f"overlay={cam_slot.x}:{cam_slot.y + (cam_slot.height - 608) // 2}" in graph
+    assert (
+        f"drawbox=x={cam_slot.x}:y={cam_slot.y}:w={cam_slot.width}:h={cam_slot.height}:color=black" in graph
+    )
     assert "[scene0][scene1]concat=n=2" in graph
     assert "[composed][1:v]overlay=0:0:shortest=1[dressed0]" in graph
 

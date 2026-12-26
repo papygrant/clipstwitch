@@ -3,6 +3,7 @@
 import { EXTRA_CAPTURE_BORDER_PX, extraCapturePlacement } from '@/domain/extraCaptures'
 import { FULL_FRAME, fitAspectRatio } from '@/domain/geometry'
 import type { ActiveSceneTransition } from '@/domain/sceneTransitions'
+import { fillsSlot, placedParts } from '@/domain/slotPlacement'
 import { endScreenOpacity, introOpacity } from '@/domain/textCards'
 import { REPLAY_LABEL_CENTER_Y, freezeZoom, showsReplayLabel, type ActiveTimeEffect } from '@/domain/timeEffects'
 import type { TrimBounds } from '@/domain/trim'
@@ -101,11 +102,14 @@ export class VerticalFrameRenderer {
   ): void {
     const sourceAspectRatio = video.videoWidth / video.videoHeight
     this.drawBackground(target, video, layout, sourceAspectRatio)
-    if (scene?.layout === 'split' && scene.cam_crop) {
-      this.drawCrop(target, video, scene.cam_crop, layout.cam_slot, sourceAspectRatio)
-      this.drawCrop(target, video, scene.game_crop, layout.game_slot, sourceAspectRatio)
-    } else if (scene) {
-      this.drawCrop(target, video, scene.game_crop, layout.single_slot, sourceAspectRatio)
+    const source = { width: video.videoWidth, height: video.videoHeight }
+    for (const part of scene ? placedParts(scene, layout, source) : []) {
+      // Same as the export: the crop keeps its shape, the rest of its slot is black.
+      if (!fillsSlot(part.placement, part.slot)) {
+        target.fillStyle = '#000'
+        target.fillRect(part.slot.x, part.slot.y, part.slot.width, part.slot.height)
+      }
+      this.drawCrop(target, video, part.crop, part.placement)
     }
     for (const capture of scene?.extra_captures ?? []) this.drawExtraCapture(target, video, capture, layout)
   }
@@ -219,20 +223,13 @@ export class VerticalFrameRenderer {
     )
   }
 
-  private drawCrop(
-    target: CanvasRenderingContext2D,
-    video: HTMLVideoElement,
-    crop: NormalizedRect,
-    slot: CanvasSlot,
-    sourceAspectRatio: number,
-  ): void {
-    const fitted = fitAspectRatio(crop, slot.width / slot.height, sourceAspectRatio)
+  private drawCrop(target: CanvasRenderingContext2D, video: HTMLVideoElement, crop: NormalizedRect, slot: CanvasSlot): void {
     target.drawImage(
       video,
-      fitted.x * video.videoWidth,
-      fitted.y * video.videoHeight,
-      fitted.width * video.videoWidth,
-      fitted.height * video.videoHeight,
+      crop.x * video.videoWidth,
+      crop.y * video.videoHeight,
+      crop.width * video.videoWidth,
+      crop.height * video.videoHeight,
       slot.x,
       slot.y,
       slot.width,

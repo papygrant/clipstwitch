@@ -43,66 +43,38 @@ export function moveRect(rect: NormalizedRect, deltaX: number, deltaY: number): 
   }
 }
 
-export type Corner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+/** The handles of a crop: its four corners and its four sides. */
+export type ResizeHandle = 'top-left' | 'top' | 'top-right' | 'right' | 'bottom-right' | 'bottom' | 'bottom-left' | 'left'
 
-export const CORNERS: Corner[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right']
+export const RESIZE_HANDLES: ResizeHandle[] = [
+  'top-left',
+  'top',
+  'top-right',
+  'right',
+  'bottom-right',
+  'bottom',
+  'bottom-left',
+  'left',
+]
 
-const MINIMUM_CROP_WIDTH = 0.05
+const MINIMUM_CROP_SIZE = 0.05
 
 /**
- * Resize by dragging one corner: the opposite corner stays in place, the pixel aspect ratio is
- * kept, and the rectangle never leaves the frame. Deltas are in fractions of the frame size.
+ * Resize by dragging a corner or a side, in any proportions: the opposite side stays in place and
+ * the rectangle never leaves the frame. Deltas are in fractions of the frame size.
  */
-export function resizeFromCorner(
-  rect: NormalizedRect,
-  corner: Corner,
-  deltaX: number,
-  deltaY: number,
-  targetAspectRatio: number,
-  sourceAspectRatio: number,
-): NormalizedRect {
-  const growsRight = corner.endsWith('right')
-  const growsDown = corner.startsWith('bottom')
-  const anchorX = growsRight ? rect.x : rect.x + rect.width
-  const anchorY = growsDown ? rect.y : rect.y + rect.height
-  const heightToWidth = targetAspectRatio / sourceAspectRatio
-
-  // Follow whichever direction the pointer moved the most.
-  const widthFromHorizontalMove = rect.width + (growsRight ? deltaX : -deltaX)
-  const widthFromVerticalMove = (rect.height + (growsDown ? deltaY : -deltaY)) * heightToWidth
-  const requestedWidth =
-    Math.abs(widthFromHorizontalMove - rect.width) >= Math.abs(widthFromVerticalMove - rect.width)
-      ? widthFromHorizontalMove
-      : widthFromVerticalMove
-
-  const roomX = growsRight ? 1 - anchorX : anchorX
-  const roomY = growsDown ? 1 - anchorY : anchorY
-  const width = clamp(requestedWidth, MINIMUM_CROP_WIDTH, Math.min(roomX, roomY * heightToWidth))
-  const height = width / heightToWidth
-  return {
-    x: growsRight ? anchorX : anchorX - width,
-    y: growsDown ? anchorY : anchorY - height,
-    width,
-    height,
-  }
+export function resizeFreely(rect: NormalizedRect, handle: ResizeHandle, deltaX: number, deltaY: number): NormalizedRect {
+  let left = rect.x
+  let right = rect.x + rect.width
+  let top = rect.y
+  let bottom = rect.y + rect.height
+  if (handle.endsWith('left')) left = clamp(left + deltaX, 0, right - MINIMUM_CROP_SIZE)
+  if (handle.endsWith('right')) right = clamp(right + deltaX, left + MINIMUM_CROP_SIZE, 1)
+  if (handle.startsWith('top')) top = clamp(top + deltaY, 0, bottom - MINIMUM_CROP_SIZE)
+  if (handle.startsWith('bottom')) bottom = clamp(bottom + deltaY, top + MINIMUM_CROP_SIZE, 1)
+  return { x: left, y: top, width: right - left, height: bottom - top }
 }
 
 export function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(Math.max(value, minimum), maximum)
-}
-
-/** Resize by dragging one corner, in any proportions (the opposite corner stays in place). */
-export function resizeFreelyFromCorner(rect: NormalizedRect, corner: Corner, deltaX: number, deltaY: number): NormalizedRect {
-  const growsRight = corner.endsWith('right')
-  const growsDown = corner.startsWith('bottom')
-  const anchorX = growsRight ? rect.x : rect.x + rect.width
-  const anchorY = growsDown ? rect.y : rect.y + rect.height
-  const width = clamp(rect.width + (growsRight ? deltaX : -deltaX), MINIMUM_CROP_WIDTH, growsRight ? 1 - anchorX : anchorX)
-  const height = clamp(rect.height + (growsDown ? deltaY : -deltaY), MINIMUM_CROP_WIDTH, growsDown ? 1 - anchorY : anchorY)
-  return {
-    x: growsRight ? anchorX : anchorX - width,
-    y: growsDown ? anchorY : anchorY - height,
-    width,
-    height,
-  }
 }

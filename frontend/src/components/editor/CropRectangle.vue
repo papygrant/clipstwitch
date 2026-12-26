@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { CORNERS, type Corner, moveRect, resizeFreelyFromCorner, resizeFromCorner } from '@/domain/geometry'
+import { RESIZE_HANDLES, type ResizeHandle, moveRect, resizeFreely } from '@/domain/geometry'
 import type { NormalizedRect } from '@/domain/types'
 import { usePointerDrag } from '@/composables/usePointerDrag'
 
@@ -8,9 +8,6 @@ const props = defineProps<{
   rect: NormalizedRect
   label: string
   color: string
-  /** Width/height ratio of the slot this crop fills in the vertical video; ``null``: any shape. */
-  targetAspectRatio: number | null
-  sourceAspectRatio: number
   /** Size of the source in pixels: the arrow keys move the crop one source pixel at a time. */
   sourceWidth: number
   sourceHeight: number
@@ -42,19 +39,14 @@ function startMove(event: PointerEvent): void {
   )
 }
 
-function startResize(event: PointerEvent, corner: Corner): void {
+/** Any shape: the vertical video shows it whole, with black around it if needed. */
+function startResize(event: PointerEvent, handle: ResizeHandle): void {
   element.value?.focus({ preventScroll: true })
   const initial = { ...props.rect }
   isDragging.value = true
   drag.start(
     event,
-    ({ deltaX, deltaY }) =>
-      emit(
-        'update:rect',
-        props.targetAspectRatio === null
-          ? resizeFreelyFromCorner(initial, corner, deltaX, deltaY)
-          : resizeFromCorner(initial, corner, deltaX, deltaY, props.targetAspectRatio, props.sourceAspectRatio),
-      ),
+    ({ deltaX, deltaY }) => emit('update:rect', resizeFreely(initial, handle, deltaX, deltaY)),
     () => (isDragging.value = false),
   )
 }
@@ -90,12 +82,12 @@ function moveWithKeyboard(event: KeyboardEvent): void {
   >
     <span class="crop-label">{{ label }}</span>
     <span
-      v-for="corner in CORNERS"
-      :key="corner"
+      v-for="handle in RESIZE_HANDLES"
+      :key="handle"
       class="resize-handle"
-      :class="corner"
+      :class="handle"
       title="Redimensionner"
-      @pointerdown="startResize($event, corner)"
+      @pointerdown="startResize($event, handle)"
     />
   </div>
 </template>
@@ -153,7 +145,7 @@ function moveWithKeyboard(event: KeyboardEvent): void {
   transform: scale(1.3);
 }
 
-/* A larger invisible hit area makes the corners easier to grab. */
+/* A larger invisible hit area makes the handles easier to grab. */
 .resize-handle::after {
   content: '';
   position: absolute;
@@ -182,5 +174,42 @@ function moveWithKeyboard(event: KeyboardEvent): void {
   right: -9px;
   bottom: -9px;
   cursor: nwse-resize;
+}
+
+/* Side handles: smaller, in the middle of each side. */
+.resize-handle.top,
+.resize-handle.bottom,
+.resize-handle.left,
+.resize-handle.right {
+  width: 12px;
+  height: 12px;
+}
+
+.resize-handle.top,
+.resize-handle.bottom {
+  left: calc(50% - 7px);
+  cursor: ns-resize;
+}
+
+.resize-handle.top {
+  top: -8px;
+}
+
+.resize-handle.bottom {
+  bottom: -8px;
+}
+
+.resize-handle.left,
+.resize-handle.right {
+  top: calc(50% - 7px);
+  cursor: ew-resize;
+}
+
+.resize-handle.left {
+  left: -8px;
+}
+
+.resize-handle.right {
+  right: -8px;
 }
 </style>

@@ -14,6 +14,8 @@ const scene = (start: number, end: number): Scene => ({
   layout: 'single',
   cam_crop: null,
   extra_captures: [],
+  cam_alignment: { x: 0.5, y: 0.5 },
+  game_alignment: { x: 0.5, y: 0.5 },
   game_crop: { x: 0, y: 0, width: 1, height: 1 },
 })
 const transition = (start: number, duration: number): SceneTransitionEffect => ({

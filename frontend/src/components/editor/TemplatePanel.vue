@@ -15,7 +15,7 @@ const PART_LABELS: Record<TemplatePartName, string> = {
   branding: 'Bandeau de la chaîne',
   frame: 'Cadre autour de la vidéo',
   intro_text: "Texte d'intro",
-  end_screen: 'Écran de fin',
+  end_screen: 'Texte de fin',
   audio: 'Son (musique, volume)',
 }
 const PART_NAMES = Object.keys(PART_LABELS) as TemplatePartName[]

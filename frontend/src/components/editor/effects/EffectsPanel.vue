@@ -12,7 +12,7 @@ import {
   type SceneCutTransition,
 } from '@/domain/effects'
 import { formatTime } from '@/domain/formatTime'
-import type { Effect, EffectKind } from '@/domain/types'
+import type { EffectKind } from '@/domain/types'
 import { newShortId, useEditorStore } from '@/stores/editorStore'
 import { usePlayerStore } from '@/stores/playerStore'
 import ChoiceField from '../fields/ChoiceField.vue'
@@ -39,13 +39,6 @@ function addEffect(kind: EffectKind): void {
   const cut = kind === 'transition' ? nearestSceneCut(project.value.scenes, player.currentTime) : null
   const start = cut === null ? player.currentTime : cut - describeEffect(kind).defaultDuration / 2
   editor.addEffects([createEffect(kind, start, videoDuration.value, newShortId)])
-}
-
-/** An effect at the start or at the end of the exported part of the clip. */
-function addAtEdge(kind: EffectKind, edge: 'start' | 'end', settings: Partial<Effect> = {}): void {
-  const duration = describeEffect(kind).defaultDuration
-  const start = edge === 'start' ? editor.trim.start : editor.trim.end - duration
-  editor.addEffects([{ ...createEffect(kind, start, videoDuration.value, newShortId), ...settings } as Effect])
 }
 
 function addTransitions(): void {
@@ -83,25 +76,6 @@ function selectAndSeek(effectId: string, startSeconds: number): void {
         <i :class="description.icon" />
         <span>{{ description.label }}</span>
       </button>
-    </div>
-    <div class="edge-buttons">
-      <Button label="Zap d'arrivée" icon="pi pi-bolt" size="small" v-tooltip.top="'Au début de la vidéo'" @click="addAtEdge('zap', 'start')" />
-      <Button
-        label="Ouverture au noir"
-        icon="pi pi-sign-in"
-        size="small"
-        severity="secondary"
-        v-tooltip.top="'Au début de la vidéo'"
-        @click="addAtEdge('fade', 'start', { mode: 'fade_in' })"
-      />
-      <Button
-        label="Fondu au noir"
-        icon="pi pi-sign-out"
-        size="small"
-        severity="secondary"
-        v-tooltip.top="'À la fin de la vidéo'"
-        @click="addAtEdge('fade', 'end', { mode: 'fade_out' })"
-      />
     </div>
 
     <h3 class="section-title">Transitions entre les scènes</h3>
@@ -188,12 +162,6 @@ function selectAndSeek(effectId: string, startSeconds: number): void {
 .catalog-item:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-
-.edge-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
 }
 
 .full-width {

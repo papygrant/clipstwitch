@@ -10,6 +10,8 @@ const scene = (id: string, start: number, end: number): Scene => ({
   layout: 'single',
   cam_crop: null,
   extra_captures: [],
+  cam_alignment: { x: 0.5, y: 0.5 },
+  game_alignment: { x: 0.5, y: 0.5 },
   game_crop: crop,
 })
 

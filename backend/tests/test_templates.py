@@ -4,6 +4,7 @@ import pytest
 
 from clipstwitch.domain.geometry import NormalizedRect
 from clipstwitch.domain.project import BrandingStyle, Project, Scene, SceneLayout, SourceVideo
+from clipstwitch.domain.slot_placement import SlotAlignment
 from clipstwitch.domain.templates import LayoutTemplate, TemplatePart, apply_template, template_from_project
 
 WIDE_VIDEO = SourceVideo(
@@ -61,14 +62,18 @@ def test_applying_a_template_changes_only_its_parts_and_keeps_scene_timing():
     assert result.scenes[1].cam_crop.center_x == pytest.approx(source.scenes[0].cam_crop.center_x)
 
 
-def test_crops_are_refitted_to_a_video_with_other_proportions():
-    template = template_from_project(make_project(), "Modèle", TemplatePart())
+def test_crops_and_their_place_in_the_slots_are_applied_as_saved():
+    source = make_project()
+    shifted = source.scenes[0].model_copy(update={"game_alignment": SlotAlignment(x=0, y=1)})
+    template = template_from_project(
+        source.model_copy(update={"scenes": [shifted]}), "Modèle", TemplatePart()
+    )
     square_video = WIDE_VIDEO.model_copy(update={"width": 1080, "height": 1080})
 
     result = apply_template(template, make_project(source=square_video))
 
-    cam_crop = result.scenes[0].cam_crop.to_pixels(square_video.width, square_video.height)
-    assert cam_crop.aspect_ratio == pytest.approx(1080 / 660, rel=0.02)
+    assert result.scenes[0].cam_crop == source.scenes[0].cam_crop
+    assert result.scenes[0].game_alignment == SlotAlignment(x=0, y=1)
 
 
 def test_an_empty_template_is_refused():
